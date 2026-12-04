@@ -1,0 +1,1029 @@
+```html
+<!DOCTYPE html>
+<html lang="tr" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TirePro | Profesyonel Lastik Otel Yönetim Sistemi</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        slate: {
+                            850: '#151e2e',
+                            900: '#0f172a',
+                            950: '#020617',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Özel Kaydırma Çubuğu */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0f172a; 
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #334155; 
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #475569; 
+        }
+
+        /* Yazdırma (Barkod / Teslim Fişi) Ayarları */
+        @media print {
+            body * {
+                visibility: hidden;
+            }
+            #print-area, #print-area * {
+                visibility: visible;
+            }
+            #print-area {
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 100%;
+                background: white !important;
+                color: black !important;
+                padding: 20px;
+            }
+            .no-print {
+                display: none !important;
+            }
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 font-sans antialiased selection:bg-amber-500 selection:text-slate-950 min-h-screen flex flex-col">
+
+    <!-- Üst Bildirim (Toast) Alanı -->
+    <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Üst Navigasyon Bar -->
+    <header class="bg-slate-900/80 backdrop-blur-md border-b border-slate-800 sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <!-- Logo & Başlık -->
+            <div class="flex items-center gap-3">
+                <div class="bg-amber-500 text-slate-950 p-2 rounded-xl shadow-lg shadow-amber-500/20">
+                    <i data-lucide="disc" class="w-6 h-6 animate-spin-slow"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold tracking-tight text-white flex items-center gap-2">
+                        TirePro <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-400 border border-amber-500/20">OTEL v2.4</span>
+                    </h1>
+                    <p class="text-xs text-slate-400 hidden sm:block">Profesyonel Lastik Depolama & Takip Sistemi</p>
+                </div>
+            </div>
+
+            <!-- Hızlı Aksiyonlar & Veri Yedekleme -->
+            <div class="flex items-center gap-2 sm:gap-3">
+                <button onclick="exportData()" title="Verileri Yedekle (JSON)" class="flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-300 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg transition-all">
+                    <i data-lucide="download" class="w-4 h-4 text-emerald-400"></i>
+                    <span class="hidden md:inline">Yedekle</span>
+                </button>
+                
+                <label title="Yedekten Geri Yükle" class="flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-300 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg transition-all cursor-pointer">
+                    <i data-lucide="upload" class="w-4 h-4 text-blue-400"></i>
+                    <span class="hidden md:inline">Yükle</span>
+                    <input type="file" id="import-file" accept=".json" class="hidden" onchange="importData(event)">
+                </label>
+
+                <button onclick="openModal('new-record-modal')" class="flex items-center gap-2 px-4 py-2 text-sm font-semibold text-slate-950 bg-amber-500 hover:bg-amber-400 rounded-lg shadow-lg shadow-amber-500/20 transition-all">
+                    <i data-lucide="plus-circle" class="w-4 h-4"></i>
+                    <span>Yeni Lastik Girişi</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Ana İçerik Alanı -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+        <!-- İstatistik Kartları (Dashboard) -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 flex items-center justify-between shadow-sm">
+                <div>
+                    <p class="text-xs font-medium text-slate-400 uppercase tracking-wider">Oteldeki Takım</p>
+                    <h3 id="stat-active" class="text-2xl sm:text-3xl font-bold text-white mt-1">0</h3>
+                    <p class="text-xs text-emerald-400 mt-1 flex items-center gap-1">
+                        <i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i> Aktif Depoda
+                    </p>
+                </div>
+                <div class="p-3 bg-emerald-500/10 text-emerald-400 rounded-xl border border-emerald-500/20">
+                    <i data-lucide="warehouse" class="w-7 h-7"></i>
+                </div>
+            </div>
+
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 flex items-center justify-between shadow-sm">
+                <div>
+                    <p class="text-xs font-medium text-slate-400 uppercase tracking-wider">Toplam Lastik Adedi</p>
+                    <h3 id="stat-tires" class="text-2xl sm:text-3xl font-bold text-white mt-1">0</h3>
+                    <p class="text-xs text-slate-400 mt-1">Raftaki Tekil Lastik</p>
+                </div>
+                <div class="p-3 bg-amber-500/10 text-amber-400 rounded-xl border border-amber-500/20">
+                    <i data-lucide="layers" class="w-7 h-7"></i>
+                </div>
+            </div>
+
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 flex items-center justify-between shadow-sm">
+                <div>
+                    <p class="text-xs font-medium text-slate-400 uppercase tracking-wider">Mevsim Dağılımı</p>
+                    <div class="flex items-center gap-3 mt-1.5">
+                        <span class="text-sm font-bold text-sky-400 flex items-center gap-1" title="Kışlık"><i data-lucide="snowflake" class="w-4 h-4"></i> <span id="stat-winter">0</span></span>
+                        <span class="text-slate-600">|</span>
+                        <span class="text-sm font-bold text-orange-400 flex items-center gap-1" title="Yazlık"><i data-lucide="sun" class="w-4 h-4"></i> <span id="stat-summer">0</span></span>
+                    </div>
+                    <p class="text-xs text-slate-400 mt-1.5">Kışlık / Yazlık</p>
+                </div>
+                <div class="p-3 bg-sky-500/10 text-sky-400 rounded-xl border border-sky-500/20">
+                    <i data-lucide="thermometer-snowflake" class="w-7 h-7"></i>
+                </div>
+            </div>
+
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 flex items-center justify-between shadow-sm">
+                <div>
+                    <p class="text-xs font-medium text-slate-400 uppercase tracking-wider">Teslim Edilen</p>
+                    <h3 id="stat-delivered" class="text-2xl sm:text-3xl font-bold text-white mt-1">0</h3>
+                    <p class="text-xs text-purple-400 mt-1">Arşivlenen Kayıtlar</p>
+                </div>
+                <div class="p-3 bg-purple-500/10 text-purple-400 rounded-xl border border-purple-500/20">
+                    <i data-lucide="archive" class="w-7 h-7"></i>
+                </div>
+            </div>
+        </div>
+
+        <!-- Filtreleme & Arama Çubuğu -->
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-col md:flex-row gap-4 items-center justify-between">
+            <!-- Arama -->
+            <div class="relative w-full md:w-96">
+                <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                <input type="text" id="search-input" onkeyup="renderTable()" placeholder="Plaka, Müşteri Adı, Telefon veya Raf Kodu ara..." 
+                    class="w-full pl-10 pr-4 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none focus:border-amber-500 transition-colors">
+            </div>
+
+            <!-- Filtre Seçenekleri -->
+            <div class="flex flex-wrap items-center gap-2 w-full md:w-auto justify-end">
+                <select id="filter-status" onchange="renderTable()" class="bg-slate-950 border border-slate-800 text-slate-300 text-sm rounded-xl px-3.5 py-2.5 focus:outline-none focus:border-amber-500">
+                    <option value="ALL">Tüm Durumlar</option>
+                    <option value="IN_HOTEL" selected>Sadece Oteldekiler</option>
+                    <option value="DELIVERED">Teslim Edilenler</option>
+                </select>
+
+                <select id="filter-season" onchange="renderTable()" class="bg-slate-950 border border-slate-800 text-slate-300 text-sm rounded-xl px-3.5 py-2.5 focus:outline-none focus:border-amber-500">
+                    <option value="ALL">Tüm Mevsimler</option>
+                    <option value="Kışlık">❄️ Kışlık</option>
+                    <option value="Yazlık">☀️ Yazlık</option>
+                    <option value="4 Mevsim">🌦️ 4 Mevsim</option>
+                </select>
+
+                <button onclick="openRackMapModal()" class="flex items-center gap-1.5 px-3.5 py-2.5 text-sm font-medium text-amber-400 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/20 rounded-xl transition-colors">
+                    <i data-lucide="grid" class="w-4 h-4"></i>
+                    <span>Raf Haritası</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Kayıt Tablosu -->
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-xl">
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-slate-950/60 border-b border-slate-800 text-xs font-semibold text-slate-400 uppercase tracking-wider">
+                            <th class="py-4 px-5">Fiş / Raf</th>
+                            <th class="py-4 px-5">Araç & Müşteri</th>
+                            <th class="py-4 px-5">Lastik Bilgileri</th>
+                            <th class="py-4 px-5">Diş Derinliği / Durum</th>
+                            <th class="py-4 px-5">Giriş Tarihi</th>
+                            <th class="py-4 px-5 text-right">İşlemler</th>
+                        </tr>
+                    </thead>
+                    <tbody id="records-tbody" class="divide-y divide-slate-800/60 text-sm">
+                        <!-- JavaScript ile dinamik dolacak -->
+                    </tbody>
+                </table>
+            </div>
+            
+            <!-- Boş Durum (Empty State) -->
+            <div id="empty-state" class="hidden py-16 px-4 text-center">
+                <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-slate-800/50 text-slate-500 mb-4">
+                    <i data-lucide="search-x" class="w-8 h-8"></i>
+                </div>
+                <h3 class="text-lg font-semibold text-white">Kayıt Bulunamadı</h3>
+                <p class="text-sm text-slate-400 max-w-md mx-auto mt-1">Arama kriterlerinize uygun lastik otel kaydı bulunmuyor veya henüz hiç kayıt eklemediniz.</p>
+                <button onclick="openModal('new-record-modal')" class="mt-4 inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-slate-950 bg-amber-500 hover:bg-amber-400 rounded-xl transition-colors">
+                    <i data-lucide="plus" class="w-4 h-4"></i> İlk Kaydı Oluştur
+                </button>
+            </div>
+        </div>
+    </main>
+
+    <!-- Alt Bilgi (Footer) -->
+    <footer class="border-t border-slate-900 py-4 text-center text-xs text-slate-500">
+        TirePro Lastik Otel Yönetim Sistemi &copy; 2026 &bull; Veriler tarayıcınızda yerel olarak güvenle saklanır.
+    </footer>
+
+    <!-- ========================================== -->
+    <!-- MODAL 1: YENİ KAYIT / DÜZENLEME MODALI      -->
+    <!-- ========================================== -->
+    <div id="new-record-modal" class="fixed inset-0 z-40 hidden bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-2xl shadow-2xl overflow-hidden my-8">
+            <div class="px-6 py-4 border-b border-slate-800 flex items-center justify-between bg-slate-900/50">
+                <h2 id="modal-title" class="text-lg font-bold text-white flex items-center gap-2">
+                    <i data-lucide="plus-circle" class="w-5 h-5 text-amber-500"></i> Yeni Lastik Otel Girişi
+                </h2>
+                <button onclick="closeModal('new-record-modal')" class="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <form id="record-form" onsubmit="saveRecord(event)" class="p-6 space-y-5 max-h-[80vh] overflow-y-auto">
+                <input type="hidden" id="record-id">
+
+                <!-- Bölüm 1: Müşteri ve Araç -->
+                <div>
+                    <h3 class="text-xs font-semibold uppercase tracking-wider text-amber-500 mb-3">1. Müşteri & Araç Bilgileri</h3>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-300 mb-1">Araç Plakası *</label>
+                            <input type="text" id="plate" required placeholder="Örn: 34 ABC 123" class="w-full px-3.5 py-2 bg-slate-950 border border-slate-800 rounded-xl text-sm text-white uppercase focus:border-amber-500 focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-300 mb-1">Araç Marka / Model</label>
+                            <input type="text" id="carModel" placeholder="Örn: VW Passat 1.6 TDI" class="w-full px-3.5 py-2 bg-slate-950 border border-slate-800 rounded-xl text-sm text-white focus:border-amber-500 focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-300 mb-1">Müşteri Adı Soyadı / Firma *</label>
+                            <input type="text" id="customerName" required placeholder="Örn: Ahmet Yılmaz" class="w-full px-3.5 py-2 bg-slate-950 border border-slate-800 rounded-xl text-sm text-white focus:border-amber-500 focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-300 mb-1">Telefon Numarası *</label>
+                            <input type="tel" id="phone" required placeholder="Örn: 0555 123 45 67" class="w-full px-3.5 py-2 bg-slate-950 border border-slate-800 rounded-xl text-sm text-white focus:border-amber-500 focus:outline-none">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Bölüm 2: Lastik Teknik Detayları -->
+                <div class="pt-2 border-t border-slate-800/80">
+                    <h3 class="text-xs font-semibold uppercase tracking-wider text-amber-500 mb-3">2. Lastik Özellikleri</h3>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-300 mb-1">Lastik Markası *</label>
+                            <input type="text" id="brand" required placeholder="Örn: Michelin" class="w-full px-3.5 py-2 bg-slate-950 border border-slate-800 rounded-xl text-sm text-white focus:border-amber-500 focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-300 mb-1">Ebat (Ölçü) *</label>
+                            <input type="text" id="size" required placeholder="Örn: 205/55 R16" class="w-full px-3.5 py-2 bg-slate-950 border border-slate-800 rounded-xl text-sm text-white focus:border-amber-500 focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-300 mb-1">Mevsim Tipi *</label>
+                            <select id="season" class="w-full px-3.5 py-2 bg-slate-950 border border-slate-800 rounded-xl text-sm text-white focus:border-amber-500 focus:outline-none">
+                                <option value="Kışlık">❄️ Kışlık</option>
+                                <option value="Yazlık">☀️ Yazlık</option>
+                                <option value="4 Mevsim">🌦️ 4 Mevsim</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-300 mb-1">Adet *</label>
+                            <select id="quantity" class="w-full px-3.5 py-2 bg-slate-950 border border-slate-800 rounded-xl text-sm text-white focus:border-amber-500 focus:outline-none">
+                                <option value="4" selected>4 Adet (Tam Takım)</option>
+                                <option value="2">2 Adet (Çift)</option>
+                                <option value="1">1 Adet (Tek)</option>
+                                <option value="5">5 Adet (Stepne Dahil)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-300 mb-1">Jant Durumu</label>
+                            <select id="rimStatus" class="w-full px-3.5 py-2 bg-slate-950 border border-slate-800 rounded-xl text-sm text-white focus:border-amber-500 focus:outline-none">
+                                <option value="Jantsız (Sadece Lastik)">Jantsız (Sadece Lastik)</option>
+                                <option value="Çelik Jantlı">Çelik Jantlı</option>
+                                <option value="Kara (Sac) Jantlı">Kara (Sac) Jantlı</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-300 mb-1">Üretim Tarihi (DOT)</label>
+                            <input type="text" id="dot" placeholder="Örn: 3823" maxlength="4" class="w-full px-3.5 py-2 bg-slate-950 border border-slate-800 rounded-xl text-sm text-white focus:border-amber-500 focus:outline-none">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Bölüm 3: Diş Derinliği & Depo Raf Konumu -->
+                <div class="pt-2 border-t border-slate-800/80">
+                    <h3 class="text-xs font-semibold uppercase tracking-wider text-amber-500 mb-3">3. Diş Derinliği (mm) & Depo Konumu</h3>
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
+                        <div>
+                            <label class="block text-xs text-slate-400 mb-1">Sol Ön (mm)</label>
+                            <input type="number" step="0.1" min="0" max="15" id="treadFL" value="6.5" class="w-full px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-lg text-sm text-white focus:border-amber-500 focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs text-slate-400 mb-1">Sağ Ön (mm)</label>
+                            <input type="number" step="0.1" min="0" max="15" id="treadFR" value="6.5" class="w-full px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-lg text-sm text-white focus:border-amber-500 focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs text-slate-400 mb-1">Sol Arka (mm)</label>
+                            <input type="number" step="0.1" min="0" max="15" id="treadRL" value="6.0" class="w-full px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-lg text-sm text-white focus:border-amber-500 focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs text-slate-400 mb-1">Sağ Arka (mm)</label>
+                            <input type="number" step="0.1" min="0" max="15" id="treadRR" value="6.0" class="w-full px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-lg text-sm text-white focus:border-amber-500 focus:outline-none">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-300 mb-1">Depo Raf Kodu *</label>
+                            <input type="text" id="rackCode" required placeholder="Örn: A-12 veya B3-04" class="w-full px-3.5 py-2 bg-slate-950 border border-amber-500/50 rounded-xl text-sm font-bold text-amber-400 uppercase focus:border-amber-500 focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-300 mb-1">Özel Notlar / Hasar Durumu</label>
+                            <input type="text" id="notes" placeholder="Örn: Sağ ön lastikte yama var" class="w-full px-3.5 py-2 bg-slate-950 border border-slate-800 rounded-xl text-sm text-white focus:border-amber-500 focus:outline-none">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="pt-4 border-t border-slate-800 flex items-center justify-end gap-3">
+                    <button type="button" onclick="closeModal('new-record-modal')" class="px-4 py-2.5 text-sm font-medium text-slate-300 bg-slate-800 hover:bg-slate-700 rounded-xl transition-colors">
+                        İptal
+                    </button>
+                    <button type="submit" class="px-6 py-2.5 text-sm font-semibold text-slate-950 bg-amber-500 hover:bg-amber-400 rounded-xl shadow-lg shadow-amber-500/20 transition-colors">
+                        Kaydet ve Fiş Oluştur
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- MODAL 2: YAZDIRILABİLİR TESLİM FİŞİ / ETİKET -->
+    <!-- ========================================== -->
+    <div id="receipt-modal" class="fixed inset-0 z-50 hidden bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden">
+            <div class="px-6 py-4 border-b border-slate-800 flex items-center justify-between no-print">
+                <h3 class="text-base font-bold text-white flex items-center gap-2">
+                    <i data-lucide="printer" class="w-5 h-5 text-amber-500"></i> Lastik Otel Teslim Fişi & Raf Etiketi
+                </h3>
+                <button onclick="closeModal('receipt-modal')" class="text-slate-400 hover:text-white p-1 rounded-lg">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <!-- Yazdırılacak Alan -->
+            <div id="print-area" class="p-6 bg-white text-slate-900 font-mono text-xs space-y-4">
+                <div class="border-b-2 border-dashed border-slate-400 pb-3 text-center">
+                    <h2 class="text-lg font-extrabold tracking-tight uppercase">TIREPRO LASTİK OTELİ</h2>
+                    <p class="text-[11px] text-slate-600">Profesyonel Lastik Saklama & Yönetim Hizmetleri</p>
+                    <div class="mt-2 inline-block px-3 py-1 bg-slate-900 text-white font-bold text-sm rounded">
+                        FİŞ NO: <span id="rec-code">#0000</span>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2 border-b border-slate-300 pb-3">
+                    <div>
+                        <span class="text-slate-500 block text-[10px]">ARAÇ PLAKASI:</span>
+                        <strong id="rec-plate" class="text-base font-black">34 ABC 123</strong>
+                    </div>
+                    <div class="text-right">
+                        <span class="text-slate-500 block text-[10px]">DEPO RAF KONUMU:</span>
+                        <strong id="rec-rack" class="text-base font-black border-2 border-slate-900 px-2 py-0.5 inline-block">A-12</strong>
+                    </div>
+                    <div class="col-span-2 mt-1">
+                        <span class="text-slate-500 text-[10px]">MÜŞTERİ:</span>
+                        <strong id="rec-customer">Ahmet Yılmaz</strong> (<span id="rec-phone">0555...</span>)
+                    </div>
+                </div>
+
+                <div class="space-y-1 border-b border-slate-300 pb-3">
+                    <div class="flex justify-between">
+                        <span class="text-slate-600">Marka / Ebat:</span>
+                        <strong id="rec-tire">Michelin 205/55 R16</strong>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-slate-600">Mevsim / Adet:</span>
+                        <strong id="rec-season-qty">Kışlık - 4 Adet</strong>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-slate-600">Jant / DOT:</span>
+                        <strong id="rec-rim-dot">Jantsız / 3823</strong>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-slate-600">Diş Derinlikleri:</span>
+                        <strong id="rec-treads">6.5 / 6.5 / 6.0 / 6.0 mm</strong>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-slate-600">Giriş Tarihi:</span>
+                        <strong id="rec-date">04.12.2026</strong>
+                    </div>
+                </div>
+
+                <div id="rec-notes-box" class="bg-slate-100 p-2 rounded text-[11px]">
+                    <strong>Not:</strong> <span id="rec-notes">-</span>
+                </div>
+
+                <div class="text-[10px] text-slate-500 text-center pt-2">
+                    * Lastiklerinizi teslim alırken bu fişi ibraz ediniz.<br>
+                    * 1 Sezon (6 Ay) depolama süresi dolan lastikler için bilgi alınız.
+                </div>
+            </div>
+
+            <div class="px-6 py-4 bg-slate-950 border-t border-slate-800 flex justify-end gap-3 no-print">
+                <button onclick="closeModal('receipt-modal')" class="px-4 py-2 text-sm text-slate-300 bg-slate-800 hover:bg-slate-700 rounded-xl">Kapat</button>
+                <button onclick="window.print()" class="flex items-center gap-2 px-5 py-2 text-sm font-semibold text-slate-950 bg-amber-500 hover:bg-amber-400 rounded-xl">
+                    <i data-lucide="printer" class="w-4 h-4"></i> Yazdır / PDF Kaydet
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- MODAL 3: DEPO RAF HARİTASI                  -->
+    <!-- ========================================== -->
+    <div id="rack-modal" class="fixed inset-0 z-50 hidden bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-3xl shadow-2xl overflow-hidden">
+            <div class="px-6 py-4 border-b border-slate-800 flex items-center justify-between">
+                <h3 class="text-base font-bold text-white flex items-center gap-2">
+                    <i data-lucide="grid" class="w-5 h-5 text-amber-500"></i> Aktif Depo Raf Doluluk Haritası
+                </h3>
+                <button onclick="closeModal('rack-modal')" class="text-slate-400 hover:text-white p-1 rounded-lg">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div class="p-6 max-h-[75vh] overflow-y-auto">
+                <p class="text-xs text-slate-400 mb-4">Şu anda otelde aktif olarak bulunan lastiklerin yerleştiği raf konumları aşağıda listelenmiştir.</p>
+                <div id="rack-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+                    <!-- JS ile dolacak -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- MODAL 4: ONAY (TESLİM ET / SİL) MODALI     -->
+    <!-- ========================================== -->
+    <div id="confirm-modal" class="fixed inset-0 z-50 hidden bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md p-6 shadow-2xl">
+            <div class="flex items-center gap-3 text-amber-500 mb-3">
+                <div class="p-2.5 bg-amber-500/10 rounded-xl">
+                    <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+                </div>
+                <h3 id="confirm-title" class="text-lg font-bold text-white">İşlemi Onayla</h3>
+            </div>
+            <p id="confirm-message" class="text-sm text-slate-300 mb-6">Bu işlemi gerçekleştirmek istediğinize emin misiniz?</p>
+            <div class="flex justify-end gap-3">
+                <button onclick="closeModal('confirm-modal')" class="px-4 py-2 text-sm font-medium text-slate-300 bg-slate-800 hover:bg-slate-700 rounded-xl">Vazgeç</button>
+                <button id="confirm-btn" class="px-5 py-2 text-sm font-semibold text-slate-950 bg-amber-500 hover:bg-amber-400 rounded-xl">Onayla</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- JAVASCRIPT UYGULAMA MANTIĞI -->
+    <script>
+        // İkonları Başlat
+        lucide.createIcons();
+
+        // Yerel Depolama Anahtarı
+        const STORAGE_KEY = 'tirepro_hotel_records_v1';
+
+        // Örnek Başlangıç Verileri (İlk açılışta boş görünmemesi için)
+        const sampleData = [
+            {
+                id: 'TR-1001',
+                plate: '34 KLM 458',
+                carModel: 'BMW 320i',
+                customerName: 'Mehmet Özkan',
+                phone: '0532 411 22 33',
+                brand: 'Continental',
+                size: '225/45 R18',
+                season: 'Kışlık',
+                quantity: 4,
+                rimStatus: 'Jantsız (Sadece Lastik)',
+                dot: '3524',
+                treadFL: 7.2,
+                treadFR: 7.1,
+                treadRL: 6.8,
+                treadRR: 6.9,
+                rackCode: 'A-01',
+                notes: 'Runflat lastik, durumu çok iyi.',
+                status: 'IN_HOTEL',
+                entryDate: '2026-11-15',
+                deliveryDate: null
+            },
+            {
+                id: 'TR-1002',
+                plate: '06 ANK 99',
+                carModel: 'Renault Megane',
+                customerName: 'Ayşe Demir',
+                phone: '0544 888 77 66',
+                brand: 'Michelin',
+                size: '205/55 R16',
+                season: 'Yazlık',
+                quantity: 4,
+                rimStatus: 'Çelik Jantlı',
+                dot: '1423',
+                treadFL: 5.4,
+                treadFR: 5.5,
+                treadRL: 5.0,
+                treadRR: 5.1,
+                rackCode: 'B-04',
+                notes: 'Bijonlar poşet içinde rafa bırakıldı.',
+                status: 'IN_HOTEL',
+                entryDate: '2026-11-28',
+                deliveryDate: null
+            },
+            {
+                id: 'TR-1003',
+                plate: '68 AKS 068',
+                carModel: 'Ford Focus',
+                customerName: 'Mustafa Kaya',
+                phone: '0505 333 44 55',
+                brand: 'Lassa',
+                size: '215/50 R17',
+                season: 'Kışlık',
+                quantity: 4,
+                rimStatus: 'Jantsız (Sadece Lastik)',
+                dot: '4022',
+                treadFL: 3.2,
+                treadFR: 3.1,
+                treadRL: 3.5,
+                treadRR: 3.4,
+                rackCode: 'C-12',
+                notes: 'Diş derinliği sınırda, müşteriye bilgi verildi.',
+                status: 'IN_HOTEL',
+                entryDate: '2026-12-01',
+                deliveryDate: null
+            }
+        ];
+
+        // State (Durum) Yönetimi
+        let records = [];
+
+        // Sayfa Yüklendiğinde Çalıştır
+        window.addEventListener('DOMContentLoaded', () => {
+            loadRecords();
+            renderTable();
+            updateStats();
+        });
+
+        // Verileri LocalStorage'dan Yükle
+        function loadRecords() {
+            const saved = localStorage.getItem(STORAGE_KEY);
+            if (saved) {
+                try {
+                    records = JSON.parse(saved);
+                } catch (e) {
+                    console.error('Veri okuma hatası:', e);
+                    records = [...sampleData];
+                }
+            } else {
+                records = [...sampleData];
+                saveToStorage();
+            }
+        }
+
+        // Verileri LocalStorage'a Kaydet
+        function saveToStorage() {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+            updateStats();
+        }
+
+        // Bildirim (Toast) Göster
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            
+            const colors = type === 'success' 
+                ? 'bg-emerald-950/90 border-emerald-500/50 text-emerald-200' 
+                : 'bg-amber-950/90 border-amber-500/50 text-amber-200';
+            
+            const icon = type === 'success' ? 'check-circle' : 'info';
+
+            toast.className = `flex items-center gap-2.5 px-4 py-3 rounded-xl border backdrop-blur-md shadow-xl text-sm font-medium transform transition-all duration-300 translate-x-full ${colors}`;
+            toast.innerHTML = `<i data-lucide="${icon}" class="w-4 h-4 shrink-0"></i> <span>${message}</span>`;
+            
+            container.appendChild(toast);
+            lucide.createIcons();
+
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-x-full');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('translate-x-full', 'opacity-0');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        // İstatistikleri Güncelle
+        function updateStats() {
+            const activeRecords = records.filter(r => r.status === 'IN_HOTEL');
+            const deliveredRecords = records.filter(r => r.status === 'DELIVERED');
+            
+            const totalTires = activeRecords.reduce((sum, r) => sum + Number(r.quantity), 0);
+            const winterCount = activeRecords.filter(r => r.season === 'Kışlık').length;
+            const summerCount = activeRecords.filter(r => r.season === 'Yazlık').length;
+
+            document.getElementById('stat-active').textContent = activeRecords.length;
+            document.getElementById('stat-tires').textContent = totalTires;
+            document.getElementById('stat-winter').textContent = winterCount;
+            document.getElementById('stat-summer').textContent = summerCount;
+            document.getElementById('stat-delivered').textContent = deliveredRecords.length;
+        }
+
+        // Tabloyu Render Et
+        function renderTable() {
+            const tbody = document.getElementById('records-tbody');
+            const emptyState = document.getElementById('empty-state');
+            
+            const searchQuery = document.getElementById('search-input').value.toLowerCase().trim();
+            const statusFilter = document.getElementById('filter-status').value;
+            const seasonFilter = document.getElementById('filter-season').value;
+
+            const filtered = records.filter(r => {
+                const matchesSearch = 
+                    r.plate.toLowerCase().includes(searchQuery) ||
+                    r.customerName.toLowerCase().includes(searchQuery) ||
+                    r.phone.toLowerCase().includes(searchQuery) ||
+                    r.rackCode.toLowerCase().includes(searchQuery) ||
+                    r.brand.toLowerCase().includes(searchQuery) ||
+                    r.id.toLowerCase().includes(searchQuery);
+
+                const matchesStatus = statusFilter === 'ALL' || r.status === statusFilter;
+                const matchesSeason = seasonFilter === 'ALL' || r.season === seasonFilter;
+
+                return matchesSearch && matchesStatus && matchesSeason;
+            });
+
+            tbody.innerHTML = '';
+
+            if (filtered.length === 0) {
+                emptyState.classList.remove('hidden');
+                return;
+            } else {
+                emptyState.classList.add('hidden');
+            }
+
+            filtered.forEach(record => {
+                const isDelivered = record.status === 'DELIVERED';
+                
+                // Ortalama Diş Derinliği Hesapla
+                const avgTread = ((Number(record.treadFL) + Number(record.treadFR) + Number(record.treadRL) + Number(record.treadRR)) / 4).toFixed(1);
+                
+                let treadBadgeColor = 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20';
+                if (avgTread < 4.0) treadBadgeColor = 'bg-red-500/10 text-red-400 border-red-500/20';
+                else if (avgTread < 5.5) treadBadgeColor = 'bg-amber-500/10 text-amber-400 border-amber-500/20';
+
+                // Mevsim Rozeti
+                let seasonBadge = '';
+                if (record.season === 'Kışlık') {
+                    seasonBadge = `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium bg-sky-500/10 text-sky-400 border border-sky-500/20"><i data-lucide="snowflake" class="w-3 h-3"></i> Kışlık</span>`;
+                } else if (record.season === 'Yazlık') {
+                    seasonBadge = `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium bg-orange-500/10 text-orange-400 border border-orange-500/20"><i data-lucide="sun" class="w-3 h-3"></i> Yazlık</span>`;
+                } else {
+                    seasonBadge = `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium bg-teal-500/10 text-teal-400 border border-teal-500/20"><i data-lucide="cloud-sun" class="w-3 h-3"></i> 4 Mevsim</span>`;
+                }
+
+                const tr = document.createElement('tr');
+                tr.className = `hover:bg-slate-800/40 transition-colors ${isDelivered ? 'opacity-60' : ''}`;
+                
+                tr.innerHTML = `
+                    <td class="py-4 px-5 whitespace-nowrap">
+                        <div class="flex flex-col gap-1">
+                            <span class="inline-flex items-center justify-center w-fit px-2.5 py-1 rounded-lg text-xs font-extrabold tracking-wide ${isDelivered ? 'bg-slate-800 text-slate-400' : 'bg-amber-500/15 text-amber-400 border border-amber-500/30'}">
+                                RAF: ${record.rackCode}
+                            </span>
+                            <span class="text-xs text-slate-500 font-mono">${record.id}</span>
+                        </div>
+                    </td>
+                    <td class="py-4 px-5">
+                        <div class="font-bold text-white text-sm tracking-wide">${record.plate}</div>
+                        <div class="text-xs text-slate-400">${record.carModel || '-'}</div>
+                        <div class="text-xs text-slate-300 mt-1 font-medium">${record.customerName}</div>
+                        <div class="text-[11px] text-slate-500">${record.phone}</div>
+                    </td>
+                    <td class="py-4 px-5">
+                        <div class="font-semibold text-slate-200">${record.brand} <span class="text-amber-400 font-mono text-xs ml-1">${record.size}</span></div>
+                        <div class="flex items-center gap-2 mt-1">
+                            ${seasonBadge}
+                            <span class="text-xs text-slate-400 font-medium">${record.quantity} Adet</span>
+                        </div>
+                        <div class="text-[11px] text-slate-500 mt-1">${record.rimStatus} ${record.dot ? '• DOT: ' + record.dot : ''}</div>
+                    </td>
+                    <td class="py-4 px-5 whitespace-nowrap">
+                        <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-semibold ${treadBadgeColor}">
+                            <i data-lucide="gauge" class="w-3.5 h-3.5"></i> Ort. ${avgTread} mm
+                        </div>
+                        <div class="text-[11px] text-slate-400 mt-1 font-mono">
+                            Ön: ${record.treadFL}/${record.treadFR} • Ark: ${record.treadRL}/${record.treadRR}
+                        </div>
+                        ${record.notes ? `<div class="text-[11px] text-amber-400/80 mt-1 max-w-[180px] truncate" title="${record.notes}">Not: ${record.notes}</div>` : ''}
+                    </td>
+                    <td class="py-4 px-5 whitespace-nowrap">
+                        <div class="text-xs text-slate-300">${formatDate(record.entryDate)}</div>
+                        ${isDelivered 
+                            ? `<span class="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded text-[11px] font-medium bg-purple-500/10 text-purple-400 border border-purple-500/20">Teslim Edildi (${formatDate(record.deliveryDate)})</span>`
+                            : `<span class="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded text-[11px] font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">Otelde Aktif</span>`
+                        }
+                    </td>
+                    <td class="py-4 px-5 whitespace-nowrap text-right">
+                        <div class="flex items-center justify-end gap-1.5">
+                            <button onclick="openReceipt('${record.id}')" title="Teslim Fişi & Etiket Yazdır" class="p-2 text-slate-300 hover:text-amber-400 hover:bg-slate-800 rounded-lg transition-colors">
+                                <i data-lucide="printer" class="w-4 h-4"></i>
+                            </button>
+                            <button onclick="editRecord('${record.id}')" title="Düzenle" class="p-2 text-slate-300 hover:text-blue-400 hover:bg-slate-800 rounded-lg transition-colors">
+                                <i data-lucide="edit-3" class="w-4 h-4"></i>
+                            </button>
+                            ${!isDelivered ? `
+                                <button onclick="confirmDeliver('${record.id}')" title="Müşteriye Teslim Et (Çıkış Yap)" class="p-2 text-slate-300 hover:text-emerald-400 hover:bg-slate-800 rounded-lg transition-colors">
+                                    <i data-lucide="check-square" class="w-4 h-4"></i>
+                                </button>
+                            ` : `
+                                <button onclick="restoreToHotel('${record.id}')" title="Tekrar Otele Al" class="p-2 text-slate-300 hover:text-sky-400 hover:bg-slate-800 rounded-lg transition-colors">
+                                    <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                                </button>
+                            `}
+                            <button onclick="confirmDelete('${record.id}')" title="Kaydı Sil" class="p-2 text-slate-300 hover:text-red-400 hover:bg-slate-800 rounded-lg transition-colors">
+                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+
+            lucide.createIcons();
+        }
+
+        // Tarih Formatlayıcı
+        function formatDate(dateStr) {
+            if (!dateStr) return '-';
+            const parts = dateStr.split('-');
+            if (parts.length !== 3) return dateStr;
+            return `${parts[2]}.${parts[1]}.${parts[0]}`;
+        }
+
+        // Modal Açma / Kapama
+        function openModal(id) {
+            if (id === 'new-record-modal') {
+                document.getElementById('record-form').reset();
+                document.getElementById('record-id').value = '';
+                document.getElementById('modal-title').innerHTML = `<i data-lucide="plus-circle" class="w-5 h-5 text-amber-500"></i> Yeni Lastik Otel Girişi`;
+                lucide.createIcons();
+            }
+            document.getElementById(id).classList.remove('hidden');
+        }
+
+        function closeModal(id) {
+            document.getElementById(id).classList.add('hidden');
+        }
+
+        // Yeni Kayıt veya Düzenleme Kaydetme
+        function saveRecord(e) {
+            e.preventDefault();
+            
+            const existingId = document.getElementById('record-id').value;
+            const today = new Date().toISOString().split('T')[0];
+
+            const recordData = {
+                id: existingId || 'TR-' + Math.floor(1000 + Math.random() * 9000),
+                plate: document.getElementById('plate').value.toUpperCase().trim(),
+                carModel: document.getElementById('carModel').value.trim(),
+                customerName: document.getElementById('customerName').value.trim(),
+                phone: document.getElementById('phone').value.trim(),
+                brand: document.getElementById('brand').value.trim(),
+                size: document.getElementById('size').value.toUpperCase().trim(),
+                season: document.getElementById('season').value,
+                quantity: Number(document.getElementById('quantity').value),
+                rimStatus: document.getElementById('rimStatus').value,
+                dot: document.getElementById('dot').value.trim(),
+                treadFL: Number(document.getElementById('treadFL').value),
+                treadFR: Number(document.getElementById('treadFR').value),
+                treadRL: Number(document.getElementById('treadRL').value),
+                treadRR: Number(document.getElementById('treadRR').value),
+                rackCode: document.getElementById('rackCode').value.toUpperCase().trim(),
+                notes: document.getElementById('notes').value.trim(),
+                status: 'IN_HOTEL',
+                entryDate: today,
+                deliveryDate: null
+            };
+
+            if (existingId) {
+                const index = records.findIndex(r => r.id === existingId);
+                if (index !== -1) {
+                    recordData.status = records[index].status;
+                    recordData.entryDate = records[index].entryDate;
+                    recordData.deliveryDate = records[index].deliveryDate;
+                    records[index] = recordData;
+                    showToast('Kayıt başarıyla güncellendi.');
+                }
+            } else {
+                records.unshift(recordData);
+                showToast('Yeni lastik otel kaydı oluşturuldu!');
+                openReceipt(recordData.id);
+            }
+
+            saveToStorage();
+            renderTable();
+            closeModal('new-record-modal');
+        }
+
+        // Kayıt Düzenleme Formunu Doldur
+        function editRecord(id) {
+            const record = records.find(r => r.id === id);
+            if (!record) return;
+
+            document.getElementById('record-id').value = record.id;
+            document.getElementById('plate').value = record.plate;
+            document.getElementById('carModel').value = record.carModel;
+            document.getElementById('customerName').value = record.customerName;
+            document.getElementById('phone').value = record.phone;
+            document.getElementById('brand').value = record.brand;
+            document.getElementById('size').value = record.size;
+            document.getElementById('season').value = record.season;
+            document.getElementById('quantity').value = record.quantity;
+            document.getElementById('rimStatus').value = record.rimStatus;
+            document.getElementById('dot').value = record.dot;
+            document.getElementById('treadFL').value = record.treadFL;
+            document.getElementById('treadFR').value = record.treadFR;
+            document.getElementById('treadRL').value = record.treadRL;
+            document.getElementById('treadRR').value = record.treadRR;
+            document.getElementById('rackCode').value = record.rackCode;
+            document.getElementById('notes').value = record.notes;
+
+            document.getElementById('modal-title').innerHTML = `<i data-lucide="edit-3" class="w-5 h-5 text-blue-400"></i> Kaydı Düzenle (${record.plate})`;
+            lucide.createIcons();
+            document.getElementById('new-record-modal').classList.remove('hidden');
+        }
+
+        // Teslim Fişi & Etiket Önizleme
+        function openReceipt(id) {
+            const record = records.find(r => r.id === id);
+            if (!record) return;
+
+            document.getElementById('rec-code').textContent = record.id;
+            document.getElementById('rec-plate').textContent = record.plate;
+            document.getElementById('rec-rack').textContent = record.rackCode;
+            document.getElementById('rec-customer').textContent = record.customerName;
+            document.getElementById('rec-phone').textContent = record.phone;
+            document.getElementById('rec-tire').textContent = `${record.brand} ${record.size}`;
+            document.getElementById('rec-season-qty').textContent = `${record.season} - ${record.quantity} Adet`;
+            document.getElementById('rec-rim-dot').textContent = `${record.rimStatus} ${record.dot ? '/ DOT: ' + record.dot : ''}`;
+            document.getElementById('rec-treads').textContent = `${record.treadFL} / ${record.treadFR} / ${record.treadRL} / ${record.treadRR} mm`;
+            document.getElementById('rec-date').textContent = formatDate(record.entryDate);
+            document.getElementById('rec-notes').textContent = record.notes || 'Belirtilmedi';
+
+            openModal('receipt-modal');
+        }
+
+        // Müşteriye Teslim Etme Onayı
+        function confirmDeliver(id) {
+            const record = records.find(r => r.id === id);
+            if (!record) return;
+
+            document.getElementById('confirm-title').textContent = 'Lastikleri Teslim Et';
+            document.getElementById('confirm-message').innerHTML = `<strong>${record.plate}</strong> plakalı araca ait <strong>${record.rackCode}</strong> rafındaki lastikleri müşteriye teslim edildi olarak işaretlemek istiyor musunuz?`;
+            
+            const btn = document.getElementById('confirm-btn');
+            btn.className = 'px-5 py-2 text-sm font-semibold text-slate-950 bg-emerald-500 hover:bg-emerald-400 rounded-xl';
+            btn.textContent = 'Teslim Et';
+            
+            btn.onclick = () => {
+                record.status = 'DELIVERED';
+                record.deliveryDate = new Date().toISOString().split('T')[0];
+                saveToStorage();
+                renderTable();
+                closeModal('confirm-modal');
+                showToast(`${record.plate} lastikleri teslim edildi.`);
+            };
+
+            openModal('confirm-modal');
+        }
+
+        // Tekrar Otele Alma
+        function restoreToHotel(id) {
+            const record = records.find(r => r.id === id);
+            if (!record) return;
+            record.status = 'IN_HOTEL';
+            record.deliveryDate = null;
+            saveToStorage();
+            renderTable();
+            showToast(`${record.plate} tekrar otele alındı.`);
+        }
+
+        // Kayıt Silme Onayı
+        function confirmDelete(id) {
+            const record = records.find(r => r.id === id);
+            if (!record) return;
+
+            document.getElementById('confirm-title').textContent = 'Kaydı Kalıcı Sil';
+            document.getElementById('confirm-message').innerHTML = `<strong>${record.plate}</strong> (${record.customerName}) kaydını kalıcı olarak silmek istediğinize emin misiniz? Bu işlem geri alınamaz.`;
+            
+            const btn = document.getElementById('confirm-btn');
+            btn.className = 'px-5 py-2 text-sm font-semibold text-white bg-red-600 hover:bg-red-500 rounded-xl';
+            btn.textContent = 'Evet, Sil';
+            
+            btn.onclick = () => {
+                records = records.filter(r => r.id !== id);
+                saveToStorage();
+                renderTable();
+                closeModal('confirm-modal');
+                showToast('Kayıt silindi.', 'info');
+            };
+
+            openModal('confirm-modal');
+        }
+
+        // Depo Raf Haritası Modalı
+        function openRackMapModal() {
+            const grid = document.getElementById('rack-grid');
+            const activeRecords = records.filter(r => r.status === 'IN_HOTEL');
+            
+            // Raflara göre sırala
+            activeRecords.sort((a, b) => a.rackCode.localeCompare(b.rackCode));
+
+            grid.innerHTML = '';
+
+            if (activeRecords.length === 0) {
+                grid.innerHTML = `<div class="col-span-full text-center py-8 text-slate-400 text-sm">Şu anda depoda aktif lastik bulunmuyor.</div>`;
+            } else {
+                activeRecords.forEach(r => {
+                    const card = document.createElement('div');
+                    card.className = 'bg-slate-950 border border-slate-800 hover:border-amber-500/50 rounded-xl p-3.5 transition-all cursor-pointer';
+                    card.onclick = () => {
+                        closeModal('rack-modal');
+                        openReceipt(r.id);
+                    };
+                    card.innerHTML = `
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="px-2 py-0.5 bg-amber-500 text-slate-950 font-extrabold text-xs rounded">${r.rackCode}</span>
+                            <span class="text-[11px] text-slate-400">${r.quantity} Adet</span>
+                        </div>
+                        <div class="font-bold text-white text-sm">${r.plate}</div>
+                        <div class="text-xs text-slate-400 truncate">${r.customerName}</div>
+                        <div class="text-[11px] text-amber-400/90 mt-1 font-mono">${r.brand} ${r.size}</div>
+                    `;
+                    grid.appendChild(card);
+                });
+            }
+
+            openModal('rack-modal');
+        }
+
+        // JSON Olarak Dışa Aktar (Yedekle)
+        function exportData() {
+            const dataStr = JSON.stringify(records, null, 2);
+            const blob = new Blob([dataStr], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            
+            const a = document.createElement('a');
+            const date = new Date().toISOString().split('T')[0];
+            a.href = url;
+            a.download = `TirePro_LastikOtel_Yedek_${date}.json`;
+            a.click();
+            
+            URL.revokeObjectURL(url);
+            showToast('Veriler JSON yedeği olarak indirildi.');
+        }
+
+        // JSON Yedeğinden İçe Aktar
+        function importData(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const imported = JSON.parse(e.target.result);
+                    if (Array.isArray(imported)) {
+                        records = imported;
+                        saveToStorage();
+                        renderTable();
+                        showToast(`${imported.length} adet kayıt yedekten geri yüklendi!`);
+                    } else {
+                        showToast('Geçersiz yedek dosyası formatı!', 'info');
+                    }
+                } catch (err) {
+                    showToast('Dosya okunamadı!', 'info');
+                }
+                event.target.value = '';
+            };
+            reader.readAsText(file);
+        }
+    </script>
+</body>
+</html>
+```
