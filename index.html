@@ -1,1029 +1,180 @@
-```html
 <!DOCTYPE html>
-<html lang="tr" class="dark">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>TirePro | Profesyonel Lastik Otel Yönetim Sistemi</title>
-    <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Google Fonts: Inter -->
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-    <!-- Lucide Icons -->
-    <script src="https://unpkg.com/lucide@latest"></script>
-    
-    <script>
-        tailwind.config = {
-            darkMode: 'class',
-            theme: {
-                extend: {
-                    fontFamily: {
-                        sans: ['Inter', 'sans-serif'],
-                    },
-                    colors: {
-                        slate: {
-                            850: '#151e2e',
-                            900: '#0f172a',
-                            950: '#020617',
-                        }
-                    }
-                }
-            }
-        }
-    </script>
-    <style>
-        /* Özel Kaydırma Çubuğu */
-        ::-webkit-scrollbar {
-            width: 8px;
-            height: 8px;
-        }
-        ::-webkit-scrollbar-track {
-            background: #0f172a; 
-        }
-        ::-webkit-scrollbar-thumb {
-            background: #334155; 
-            border-radius: 4px;
-        }
-        ::-webkit-scrollbar-thumb:hover {
-            background: #475569; 
-        }
-
-        /* Yazdırma (Barkod / Teslim Fişi) Ayarları */
-        @media print {
-            body * {
-                visibility: hidden;
-            }
-            #print-area, #print-area * {
-                visibility: visible;
-            }
-            #print-area {
-                position: absolute;
-                left: 0;
-                top: 0;
-                width: 100%;
-                background: white !important;
-                color: black !important;
-                padding: 20px;
-            }
-            .no-print {
-                display: none !important;
-            }
-        }
-    </style>
-</head>
-<body class="bg-slate-950 text-slate-100 font-sans antialiased selection:bg-amber-500 selection:text-slate-950 min-h-screen flex flex-col">
-
-    <!-- Üst Bildirim (Toast) Alanı -->
-    <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
-
-    <!-- Üst Navigasyon Bar -->
-    <header class="bg-slate-900/80 backdrop-blur-md border-b border-slate-800 sticky top-0 z-30">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-            <!-- Logo & Başlık -->
-            <div class="flex items-center gap-3">
-                <div class="bg-amber-500 text-slate-950 p-2 rounded-xl shadow-lg shadow-amber-500/20">
-                    <i data-lucide="disc" class="w-6 h-6 animate-spin-slow"></i>
-                </div>
-                <div>
-                    <h1 class="text-xl font-bold tracking-tight text-white flex items-center gap-2">
-                        TirePro <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-400 border border-amber-500/20">OTEL v2.4</span>
-                    </h1>
-                    <p class="text-xs text-slate-400 hidden sm:block">Profesyonel Lastik Depolama & Takip Sistemi</p>
-                </div>
-            </div>
-
-            <!-- Hızlı Aksiyonlar & Veri Yedekleme -->
-            <div class="flex items-center gap-2 sm:gap-3">
-                <button onclick="exportData()" title="Verileri Yedekle (JSON)" class="flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-300 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg transition-all">
-                    <i data-lucide="download" class="w-4 h-4 text-emerald-400"></i>
-                    <span class="hidden md:inline">Yedekle</span>
-                </button>
-                
-                <label title="Yedekten Geri Yükle" class="flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-300 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg transition-all cursor-pointer">
-                    <i data-lucide="upload" class="w-4 h-4 text-blue-400"></i>
-                    <span class="hidden md:inline">Yükle</span>
-                    <input type="file" id="import-file" accept=".json" class="hidden" onchange="importData(event)">
-                </label>
-
-                <button onclick="openModal('new-record-modal')" class="flex items-center gap-2 px-4 py-2 text-sm font-semibold text-slate-950 bg-amber-500 hover:bg-amber-400 rounded-lg shadow-lg shadow-amber-500/20 transition-all">
-                    <i data-lucide="plus-circle" class="w-4 h-4"></i>
-                    <span>Yeni Lastik Girişi</span>
-                </button>
-            </div>
-        </div>
-    </header>
-
-    <!-- Ana İçerik Alanı -->
-    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
-
-        <!-- İstatistik Kartları (Dashboard) -->
-        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 flex items-center justify-between shadow-sm">
-                <div>
-                    <p class="text-xs font-medium text-slate-400 uppercase tracking-wider">Oteldeki Takım</p>
-                    <h3 id="stat-active" class="text-2xl sm:text-3xl font-bold text-white mt-1">0</h3>
-                    <p class="text-xs text-emerald-400 mt-1 flex items-center gap-1">
-                        <i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i> Aktif Depoda
-                    </p>
-                </div>
-                <div class="p-3 bg-emerald-500/10 text-emerald-400 rounded-xl border border-emerald-500/20">
-                    <i data-lucide="warehouse" class="w-7 h-7"></i>
-                </div>
-            </div>
-
-            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 flex items-center justify-between shadow-sm">
-                <div>
-                    <p class="text-xs font-medium text-slate-400 uppercase tracking-wider">Toplam Lastik Adedi</p>
-                    <h3 id="stat-tires" class="text-2xl sm:text-3xl font-bold text-white mt-1">0</h3>
-                    <p class="text-xs text-slate-400 mt-1">Raftaki Tekil Lastik</p>
-                </div>
-                <div class="p-3 bg-amber-500/10 text-amber-400 rounded-xl border border-amber-500/20">
-                    <i data-lucide="layers" class="w-7 h-7"></i>
-                </div>
-            </div>
-
-            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 flex items-center justify-between shadow-sm">
-                <div>
-                    <p class="text-xs font-medium text-slate-400 uppercase tracking-wider">Mevsim Dağılımı</p>
-                    <div class="flex items-center gap-3 mt-1.5">
-                        <span class="text-sm font-bold text-sky-400 flex items-center gap-1" title="Kışlık"><i data-lucide="snowflake" class="w-4 h-4"></i> <span id="stat-winter">0</span></span>
-                        <span class="text-slate-600">|</span>
-                        <span class="text-sm font-bold text-orange-400 flex items-center gap-1" title="Yazlık"><i data-lucide="sun" class="w-4 h-4"></i> <span id="stat-summer">0</span></span>
-                    </div>
-                    <p class="text-xs text-slate-400 mt-1.5">Kışlık / Yazlık</p>
-                </div>
-                <div class="p-3 bg-sky-500/10 text-sky-400 rounded-xl border border-sky-500/20">
-                    <i data-lucide="thermometer-snowflake" class="w-7 h-7"></i>
-                </div>
-            </div>
-
-            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 flex items-center justify-between shadow-sm">
-                <div>
-                    <p class="text-xs font-medium text-slate-400 uppercase tracking-wider">Teslim Edilen</p>
-                    <h3 id="stat-delivered" class="text-2xl sm:text-3xl font-bold text-white mt-1">0</h3>
-                    <p class="text-xs text-purple-400 mt-1">Arşivlenen Kayıtlar</p>
-                </div>
-                <div class="p-3 bg-purple-500/10 text-purple-400 rounded-xl border border-purple-500/20">
-                    <i data-lucide="archive" class="w-7 h-7"></i>
-                </div>
-            </div>
-        </div>
-
-        <!-- Filtreleme & Arama Çubuğu -->
-        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-col md:flex-row gap-4 items-center justify-between">
-            <!-- Arama -->
-            <div class="relative w-full md:w-96">
-                <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
-                <input type="text" id="search-input" onkeyup="renderTable()" placeholder="Plaka, Müşteri Adı, Telefon veya Raf Kodu ara..." 
-                    class="w-full pl-10 pr-4 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none focus:border-amber-500 transition-colors">
-            </div>
-
-            <!-- Filtre Seçenekleri -->
-            <div class="flex flex-wrap items-center gap-2 w-full md:w-auto justify-end">
-                <select id="filter-status" onchange="renderTable()" class="bg-slate-950 border border-slate-800 text-slate-300 text-sm rounded-xl px-3.5 py-2.5 focus:outline-none focus:border-amber-500">
-                    <option value="ALL">Tüm Durumlar</option>
-                    <option value="IN_HOTEL" selected>Sadece Oteldekiler</option>
-                    <option value="DELIVERED">Teslim Edilenler</option>
-                </select>
-
-                <select id="filter-season" onchange="renderTable()" class="bg-slate-950 border border-slate-800 text-slate-300 text-sm rounded-xl px-3.5 py-2.5 focus:outline-none focus:border-amber-500">
-                    <option value="ALL">Tüm Mevsimler</option>
-                    <option value="Kışlık">❄️ Kışlık</option>
-                    <option value="Yazlık">☀️ Yazlık</option>
-                    <option value="4 Mevsim">🌦️ 4 Mevsim</option>
-                </select>
-
-                <button onclick="openRackMapModal()" class="flex items-center gap-1.5 px-3.5 py-2.5 text-sm font-medium text-amber-400 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/20 rounded-xl transition-colors">
-                    <i data-lucide="grid" class="w-4 h-4"></i>
-                    <span>Raf Haritası</span>
-                </button>
-            </div>
-        </div>
-
-        <!-- Kayıt Tablosu -->
-        <div class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-xl">
-            <div class="overflow-x-auto">
-                <table class="w-full text-left border-collapse">
-                    <thead>
-                        <tr class="bg-slate-950/60 border-b border-slate-800 text-xs font-semibold text-slate-400 uppercase tracking-wider">
-                            <th class="py-4 px-5">Fiş / Raf</th>
-                            <th class="py-4 px-5">Araç & Müşteri</th>
-                            <th class="py-4 px-5">Lastik Bilgileri</th>
-                            <th class="py-4 px-5">Diş Derinliği / Durum</th>
-                            <th class="py-4 px-5">Giriş Tarihi</th>
-                            <th class="py-4 px-5 text-right">İşlemler</th>
-                        </tr>
-                    </thead>
-                    <tbody id="records-tbody" class="divide-y divide-slate-800/60 text-sm">
-                        <!-- JavaScript ile dinamik dolacak -->
-                    </tbody>
-                </table>
-            </div>
-            
-            <!-- Boş Durum (Empty State) -->
-            <div id="empty-state" class="hidden py-16 px-4 text-center">
-                <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-slate-800/50 text-slate-500 mb-4">
-                    <i data-lucide="search-x" class="w-8 h-8"></i>
-                </div>
-                <h3 class="text-lg font-semibold text-white">Kayıt Bulunamadı</h3>
-                <p class="text-sm text-slate-400 max-w-md mx-auto mt-1">Arama kriterlerinize uygun lastik otel kaydı bulunmuyor veya henüz hiç kayıt eklemediniz.</p>
-                <button onclick="openModal('new-record-modal')" class="mt-4 inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-slate-950 bg-amber-500 hover:bg-amber-400 rounded-xl transition-colors">
-                    <i data-lucide="plus" class="w-4 h-4"></i> İlk Kaydı Oluştur
-                </button>
-            </div>
-        </div>
-    </main>
-
-    <!-- Alt Bilgi (Footer) -->
-    <footer class="border-t border-slate-900 py-4 text-center text-xs text-slate-500">
-        TirePro Lastik Otel Yönetim Sistemi &copy; 2026 &bull; Veriler tarayıcınızda yerel olarak güvenle saklanır.
-    </footer>
-
-    <!-- ========================================== -->
-    <!-- MODAL 1: YENİ KAYIT / DÜZENLEME MODALI      -->
-    <!-- ========================================== -->
-    <div id="new-record-modal" class="fixed inset-0 z-40 hidden bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-        <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-2xl shadow-2xl overflow-hidden my-8">
-            <div class="px-6 py-4 border-b border-slate-800 flex items-center justify-between bg-slate-900/50">
-                <h2 id="modal-title" class="text-lg font-bold text-white flex items-center gap-2">
-                    <i data-lucide="plus-circle" class="w-5 h-5 text-amber-500"></i> Yeni Lastik Otel Girişi
-                </h2>
-                <button onclick="closeModal('new-record-modal')" class="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800">
-                    <i data-lucide="x" class="w-5 h-5"></i>
-                </button>
-            </div>
-
-            <form id="record-form" onsubmit="saveRecord(event)" class="p-6 space-y-5 max-h-[80vh] overflow-y-auto">
-                <input type="hidden" id="record-id">
-
-                <!-- Bölüm 1: Müşteri ve Araç -->
-                <div>
-                    <h3 class="text-xs font-semibold uppercase tracking-wider text-amber-500 mb-3">1. Müşteri & Araç Bilgileri</h3>
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <div>
-                            <label class="block text-xs font-medium text-slate-300 mb-1">Araç Plakası *</label>
-                            <input type="text" id="plate" required placeholder="Örn: 34 ABC 123" class="w-full px-3.5 py-2 bg-slate-950 border border-slate-800 rounded-xl text-sm text-white uppercase focus:border-amber-500 focus:outline-none">
-                        </div>
-                        <div>
-                            <label class="block text-xs font-medium text-slate-300 mb-1">Araç Marka / Model</label>
-                            <input type="text" id="carModel" placeholder="Örn: VW Passat 1.6 TDI" class="w-full px-3.5 py-2 bg-slate-950 border border-slate-800 rounded-xl text-sm text-white focus:border-amber-500 focus:outline-none">
-                        </div>
-                        <div>
-                            <label class="block text-xs font-medium text-slate-300 mb-1">Müşteri Adı Soyadı / Firma *</label>
-                            <input type="text" id="customerName" required placeholder="Örn: Ahmet Yılmaz" class="w-full px-3.5 py-2 bg-slate-950 border border-slate-800 rounded-xl text-sm text-white focus:border-amber-500 focus:outline-none">
-                        </div>
-                        <div>
-                            <label class="block text-xs font-medium text-slate-300 mb-1">Telefon Numarası *</label>
-                            <input type="tel" id="phone" required placeholder="Örn: 0555 123 45 67" class="w-full px-3.5 py-2 bg-slate-950 border border-slate-800 rounded-xl text-sm text-white focus:border-amber-500 focus:outline-none">
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Bölüm 2: Lastik Teknik Detayları -->
-                <div class="pt-2 border-t border-slate-800/80">
-                    <h3 class="text-xs font-semibold uppercase tracking-wider text-amber-500 mb-3">2. Lastik Özellikleri</h3>
-                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                        <div>
-                            <label class="block text-xs font-medium text-slate-300 mb-1">Lastik Markası *</label>
-                            <input type="text" id="brand" required placeholder="Örn: Michelin" class="w-full px-3.5 py-2 bg-slate-950 border border-slate-800 rounded-xl text-sm text-white focus:border-amber-500 focus:outline-none">
-                        </div>
-                        <div>
-                            <label class="block text-xs font-medium text-slate-300 mb-1">Ebat (Ölçü) *</label>
-                            <input type="text" id="size" required placeholder="Örn: 205/55 R16" class="w-full px-3.5 py-2 bg-slate-950 border border-slate-800 rounded-xl text-sm text-white focus:border-amber-500 focus:outline-none">
-                        </div>
-                        <div>
-                            <label class="block text-xs font-medium text-slate-300 mb-1">Mevsim Tipi *</label>
-                            <select id="season" class="w-full px-3.5 py-2 bg-slate-950 border border-slate-800 rounded-xl text-sm text-white focus:border-amber-500 focus:outline-none">
-                                <option value="Kışlık">❄️ Kışlık</option>
-                                <option value="Yazlık">☀️ Yazlık</option>
-                                <option value="4 Mevsim">🌦️ 4 Mevsim</option>
-                            </select>
-                        </div>
-                        <div>
-                            <label class="block text-xs font-medium text-slate-300 mb-1">Adet *</label>
-                            <select id="quantity" class="w-full px-3.5 py-2 bg-slate-950 border border-slate-800 rounded-xl text-sm text-white focus:border-amber-500 focus:outline-none">
-                                <option value="4" selected>4 Adet (Tam Takım)</option>
-                                <option value="2">2 Adet (Çift)</option>
-                                <option value="1">1 Adet (Tek)</option>
-                                <option value="5">5 Adet (Stepne Dahil)</option>
-                            </select>
-                        </div>
-                        <div>
-                            <label class="block text-xs font-medium text-slate-300 mb-1">Jant Durumu</label>
-                            <select id="rimStatus" class="w-full px-3.5 py-2 bg-slate-950 border border-slate-800 rounded-xl text-sm text-white focus:border-amber-500 focus:outline-none">
-                                <option value="Jantsız (Sadece Lastik)">Jantsız (Sadece Lastik)</option>
-                                <option value="Çelik Jantlı">Çelik Jantlı</option>
-                                <option value="Kara (Sac) Jantlı">Kara (Sac) Jantlı</option>
-                            </select>
-                        </div>
-                        <div>
-                            <label class="block text-xs font-medium text-slate-300 mb-1">Üretim Tarihi (DOT)</label>
-                            <input type="text" id="dot" placeholder="Örn: 3823" maxlength="4" class="w-full px-3.5 py-2 bg-slate-950 border border-slate-800 rounded-xl text-sm text-white focus:border-amber-500 focus:outline-none">
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Bölüm 3: Diş Derinliği & Depo Raf Konumu -->
-                <div class="pt-2 border-t border-slate-800/80">
-                    <h3 class="text-xs font-semibold uppercase tracking-wider text-amber-500 mb-3">3. Diş Derinliği (mm) & Depo Konumu</h3>
-                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
-                        <div>
-                            <label class="block text-xs text-slate-400 mb-1">Sol Ön (mm)</label>
-                            <input type="number" step="0.1" min="0" max="15" id="treadFL" value="6.5" class="w-full px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-lg text-sm text-white focus:border-amber-500 focus:outline-none">
-                        </div>
-                        <div>
-                            <label class="block text-xs text-slate-400 mb-1">Sağ Ön (mm)</label>
-                            <input type="number" step="0.1" min="0" max="15" id="treadFR" value="6.5" class="w-full px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-lg text-sm text-white focus:border-amber-500 focus:outline-none">
-                        </div>
-                        <div>
-                            <label class="block text-xs text-slate-400 mb-1">Sol Arka (mm)</label>
-                            <input type="number" step="0.1" min="0" max="15" id="treadRL" value="6.0" class="w-full px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-lg text-sm text-white focus:border-amber-500 focus:outline-none">
-                        </div>
-                        <div>
-                            <label class="block text-xs text-slate-400 mb-1">Sağ Arka (mm)</label>
-                            <input type="number" step="0.1" min="0" max="15" id="treadRR" value="6.0" class="w-full px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-lg text-sm text-white focus:border-amber-500 focus:outline-none">
-                        </div>
-                    </div>
-
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <div>
-                            <label class="block text-xs font-medium text-slate-300 mb-1">Depo Raf Kodu *</label>
-                            <input type="text" id="rackCode" required placeholder="Örn: A-12 veya B3-04" class="w-full px-3.5 py-2 bg-slate-950 border border-amber-500/50 rounded-xl text-sm font-bold text-amber-400 uppercase focus:border-amber-500 focus:outline-none">
-                        </div>
-                        <div>
-                            <label class="block text-xs font-medium text-slate-300 mb-1">Özel Notlar / Hasar Durumu</label>
-                            <input type="text" id="notes" placeholder="Örn: Sağ ön lastikte yama var" class="w-full px-3.5 py-2 bg-slate-950 border border-slate-800 rounded-xl text-sm text-white focus:border-amber-500 focus:outline-none">
-                        </div>
-                    </div>
-                </div>
-
-                <div class="pt-4 border-t border-slate-800 flex items-center justify-end gap-3">
-                    <button type="button" onclick="closeModal('new-record-modal')" class="px-4 py-2.5 text-sm font-medium text-slate-300 bg-slate-800 hover:bg-slate-700 rounded-xl transition-colors">
-                        İptal
-                    </button>
-                    <button type="submit" class="px-6 py-2.5 text-sm font-semibold text-slate-950 bg-amber-500 hover:bg-amber-400 rounded-xl shadow-lg shadow-amber-500/20 transition-colors">
-                        Kaydet ve Fiş Oluştur
-                    </button>
-                </div>
-            </form>
-        </div>
-    </div>
-
-    <!-- ========================================== -->
-    <!-- MODAL 2: YAZDIRILABİLİR TESLİM FİŞİ / ETİKET -->
-    <!-- ========================================== -->
-    <div id="receipt-modal" class="fixed inset-0 z-50 hidden bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
-        <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden">
-            <div class="px-6 py-4 border-b border-slate-800 flex items-center justify-between no-print">
-                <h3 class="text-base font-bold text-white flex items-center gap-2">
-                    <i data-lucide="printer" class="w-5 h-5 text-amber-500"></i> Lastik Otel Teslim Fişi & Raf Etiketi
-                </h3>
-                <button onclick="closeModal('receipt-modal')" class="text-slate-400 hover:text-white p-1 rounded-lg">
-                    <i data-lucide="x" class="w-5 h-5"></i>
-                </button>
-            </div>
-
-            <!-- Yazdırılacak Alan -->
-            <div id="print-area" class="p-6 bg-white text-slate-900 font-mono text-xs space-y-4">
-                <div class="border-b-2 border-dashed border-slate-400 pb-3 text-center">
-                    <h2 class="text-lg font-extrabold tracking-tight uppercase">TIREPRO LASTİK OTELİ</h2>
-                    <p class="text-[11px] text-slate-600">Profesyonel Lastik Saklama & Yönetim Hizmetleri</p>
-                    <div class="mt-2 inline-block px-3 py-1 bg-slate-900 text-white font-bold text-sm rounded">
-                        FİŞ NO: <span id="rec-code">#0000</span>
-                    </div>
-                </div>
-
-                <div class="grid grid-cols-2 gap-2 border-b border-slate-300 pb-3">
-                    <div>
-                        <span class="text-slate-500 block text-[10px]">ARAÇ PLAKASI:</span>
-                        <strong id="rec-plate" class="text-base font-black">34 ABC 123</strong>
-                    </div>
-                    <div class="text-right">
-                        <span class="text-slate-500 block text-[10px]">DEPO RAF KONUMU:</span>
-                        <strong id="rec-rack" class="text-base font-black border-2 border-slate-900 px-2 py-0.5 inline-block">A-12</strong>
-                    </div>
-                    <div class="col-span-2 mt-1">
-                        <span class="text-slate-500 text-[10px]">MÜŞTERİ:</span>
-                        <strong id="rec-customer">Ahmet Yılmaz</strong> (<span id="rec-phone">0555...</span>)
-                    </div>
-                </div>
-
-                <div class="space-y-1 border-b border-slate-300 pb-3">
-                    <div class="flex justify-between">
-                        <span class="text-slate-600">Marka / Ebat:</span>
-                        <strong id="rec-tire">Michelin 205/55 R16</strong>
-                    </div>
-                    <div class="flex justify-between">
-                        <span class="text-slate-600">Mevsim / Adet:</span>
-                        <strong id="rec-season-qty">Kışlık - 4 Adet</strong>
-                    </div>
-                    <div class="flex justify-between">
-                        <span class="text-slate-600">Jant / DOT:</span>
-                        <strong id="rec-rim-dot">Jantsız / 3823</strong>
-                    </div>
-                    <div class="flex justify-between">
-                        <span class="text-slate-600">Diş Derinlikleri:</span>
-                        <strong id="rec-treads">6.5 / 6.5 / 6.0 / 6.0 mm</strong>
-                    </div>
-                    <div class="flex justify-between">
-                        <span class="text-slate-600">Giriş Tarihi:</span>
-                        <strong id="rec-date">04.12.2026</strong>
-                    </div>
-                </div>
-
-                <div id="rec-notes-box" class="bg-slate-100 p-2 rounded text-[11px]">
-                    <strong>Not:</strong> <span id="rec-notes">-</span>
-                </div>
-
-                <div class="text-[10px] text-slate-500 text-center pt-2">
-                    * Lastiklerinizi teslim alırken bu fişi ibraz ediniz.<br>
-                    * 1 Sezon (6 Ay) depolama süresi dolan lastikler için bilgi alınız.
-                </div>
-            </div>
-
-            <div class="px-6 py-4 bg-slate-950 border-t border-slate-800 flex justify-end gap-3 no-print">
-                <button onclick="closeModal('receipt-modal')" class="px-4 py-2 text-sm text-slate-300 bg-slate-800 hover:bg-slate-700 rounded-xl">Kapat</button>
-                <button onclick="window.print()" class="flex items-center gap-2 px-5 py-2 text-sm font-semibold text-slate-950 bg-amber-500 hover:bg-amber-400 rounded-xl">
-                    <i data-lucide="printer" class="w-4 h-4"></i> Yazdır / PDF Kaydet
-                </button>
-            </div>
-        </div>
-    </div>
-
-    <!-- ========================================== -->
-    <!-- MODAL 3: DEPO RAF HARİTASI                  -->
-    <!-- ========================================== -->
-    <div id="rack-modal" class="fixed inset-0 z-50 hidden bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
-        <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-3xl shadow-2xl overflow-hidden">
-            <div class="px-6 py-4 border-b border-slate-800 flex items-center justify-between">
-                <h3 class="text-base font-bold text-white flex items-center gap-2">
-                    <i data-lucide="grid" class="w-5 h-5 text-amber-500"></i> Aktif Depo Raf Doluluk Haritası
-                </h3>
-                <button onclick="closeModal('rack-modal')" class="text-slate-400 hover:text-white p-1 rounded-lg">
-                    <i data-lucide="x" class="w-5 h-5"></i>
-                </button>
-            </div>
-            <div class="p-6 max-h-[75vh] overflow-y-auto">
-                <p class="text-xs text-slate-400 mb-4">Şu anda otelde aktif olarak bulunan lastiklerin yerleştiği raf konumları aşağıda listelenmiştir.</p>
-                <div id="rack-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
-                    <!-- JS ile dolacak -->
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- ========================================== -->
-    <!-- MODAL 4: ONAY (TESLİM ET / SİL) MODALI     -->
-    <!-- ========================================== -->
-    <div id="confirm-modal" class="fixed inset-0 z-50 hidden bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
-        <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md p-6 shadow-2xl">
-            <div class="flex items-center gap-3 text-amber-500 mb-3">
-                <div class="p-2.5 bg-amber-500/10 rounded-xl">
-                    <i data-lucide="alert-triangle" class="w-6 h-6"></i>
-                </div>
-                <h3 id="confirm-title" class="text-lg font-bold text-white">İşlemi Onayla</h3>
-            </div>
-            <p id="confirm-message" class="text-sm text-slate-300 mb-6">Bu işlemi gerçekleştirmek istediğinize emin misiniz?</p>
-            <div class="flex justify-end gap-3">
-                <button onclick="closeModal('confirm-modal')" class="px-4 py-2 text-sm font-medium text-slate-300 bg-slate-800 hover:bg-slate-700 rounded-xl">Vazgeç</button>
-                <button id="confirm-btn" class="px-5 py-2 text-sm font-semibold text-slate-950 bg-amber-500 hover:bg-amber-400 rounded-xl">Onayla</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- JAVASCRIPT UYGULAMA MANTIĞI -->
-    <script>
-        // İkonları Başlat
-        lucide.createIcons();
-
-        // Yerel Depolama Anahtarı
-        const STORAGE_KEY = 'tirepro_hotel_records_v1';
-
-        // Örnek Başlangıç Verileri (İlk açılışta boş görünmemesi için)
-        const sampleData = [
-            {
-                id: 'TR-1001',
-                plate: '34 KLM 458',
-                carModel: 'BMW 320i',
-                customerName: 'Mehmet Özkan',
-                phone: '0532 411 22 33',
-                brand: 'Continental',
-                size: '225/45 R18',
-                season: 'Kışlık',
-                quantity: 4,
-                rimStatus: 'Jantsız (Sadece Lastik)',
-                dot: '3524',
-                treadFL: 7.2,
-                treadFR: 7.1,
-                treadRL: 6.8,
-                treadRR: 6.9,
-                rackCode: 'A-01',
-                notes: 'Runflat lastik, durumu çok iyi.',
-                status: 'IN_HOTEL',
-                entryDate: '2026-11-15',
-                deliveryDate: null
-            },
-            {
-                id: 'TR-1002',
-                plate: '06 ANK 99',
-                carModel: 'Renault Megane',
-                customerName: 'Ayşe Demir',
-                phone: '0544 888 77 66',
-                brand: 'Michelin',
-                size: '205/55 R16',
-                season: 'Yazlık',
-                quantity: 4,
-                rimStatus: 'Çelik Jantlı',
-                dot: '1423',
-                treadFL: 5.4,
-                treadFR: 5.5,
-                treadRL: 5.0,
-                treadRR: 5.1,
-                rackCode: 'B-04',
-                notes: 'Bijonlar poşet içinde rafa bırakıldı.',
-                status: 'IN_HOTEL',
-                entryDate: '2026-11-28',
-                deliveryDate: null
-            },
-            {
-                id: 'TR-1003',
-                plate: '68 AKS 068',
-                carModel: 'Ford Focus',
-                customerName: 'Mustafa Kaya',
-                phone: '0505 333 44 55',
-                brand: 'Lassa',
-                size: '215/50 R17',
-                season: 'Kışlık',
-                quantity: 4,
-                rimStatus: 'Jantsız (Sadece Lastik)',
-                dot: '4022',
-                treadFL: 3.2,
-                treadFR: 3.1,
-                treadRL: 3.5,
-                treadRR: 3.4,
-                rackCode: 'C-12',
-                notes: 'Diş derinliği sınırda, müşteriye bilgi verildi.',
-                status: 'IN_HOTEL',
-                entryDate: '2026-12-01',
-                deliveryDate: null
-            }
-        ];
-
-        // State (Durum) Yönetimi
-        let records = [];
-
-        // Sayfa Yüklendiğinde Çalıştır
-        window.addEventListener('DOMContentLoaded', () => {
-            loadRecords();
-            renderTable();
-            updateStats();
-        });
-
-        // Verileri LocalStorage'dan Yükle
-        function loadRecords() {
-            const saved = localStorage.getItem(STORAGE_KEY);
-            if (saved) {
-                try {
-                    records = JSON.parse(saved);
-                } catch (e) {
-                    console.error('Veri okuma hatası:', e);
-                    records = [...sampleData];
-                }
-            } else {
-                records = [...sampleData];
-                saveToStorage();
-            }
-        }
-
-        // Verileri LocalStorage'a Kaydet
-        function saveToStorage() {
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
-            updateStats();
-        }
-
-        // Bildirim (Toast) Göster
-        function showToast(message, type = 'success') {
-            const container = document.getElementById('toast-container');
-            const toast = document.createElement('div');
-            
-            const colors = type === 'success' 
-                ? 'bg-emerald-950/90 border-emerald-500/50 text-emerald-200' 
-                : 'bg-amber-950/90 border-amber-500/50 text-amber-200';
-            
-            const icon = type === 'success' ? 'check-circle' : 'info';
-
-            toast.className = `flex items-center gap-2.5 px-4 py-3 rounded-xl border backdrop-blur-md shadow-xl text-sm font-medium transform transition-all duration-300 translate-x-full ${colors}`;
-            toast.innerHTML = `<i data-lucide="${icon}" class="w-4 h-4 shrink-0"></i> <span>${message}</span>`;
-            
-            container.appendChild(toast);
-            lucide.createIcons();
-
-            requestAnimationFrame(() => {
-                toast.classList.remove('translate-x-full');
-            });
-
-            setTimeout(() => {
-                toast.classList.add('translate-x-full', 'opacity-0');
-                setTimeout(() => toast.remove(), 300);
-            }, 3000);
-        }
-
-        // İstatistikleri Güncelle
-        function updateStats() {
-            const activeRecords = records.filter(r => r.status === 'IN_HOTEL');
-            const deliveredRecords = records.filter(r => r.status === 'DELIVERED');
-            
-            const totalTires = activeRecords.reduce((sum, r) => sum + Number(r.quantity), 0);
-            const winterCount = activeRecords.filter(r => r.season === 'Kışlık').length;
-            const summerCount = activeRecords.filter(r => r.season === 'Yazlık').length;
-
-            document.getElementById('stat-active').textContent = activeRecords.length;
-            document.getElementById('stat-tires').textContent = totalTires;
-            document.getElementById('stat-winter').textContent = winterCount;
-            document.getElementById('stat-summer').textContent = summerCount;
-            document.getElementById('stat-delivered').textContent = deliveredRecords.length;
-        }
-
-        // Tabloyu Render Et
-        function renderTable() {
-            const tbody = document.getElementById('records-tbody');
-            const emptyState = document.getElementById('empty-state');
-            
-            const searchQuery = document.getElementById('search-input').value.toLowerCase().trim();
-            const statusFilter = document.getElementById('filter-status').value;
-            const seasonFilter = document.getElementById('filter-season').value;
-
-            const filtered = records.filter(r => {
-                const matchesSearch = 
-                    r.plate.toLowerCase().includes(searchQuery) ||
-                    r.customerName.toLowerCase().includes(searchQuery) ||
-                    r.phone.toLowerCase().includes(searchQuery) ||
-                    r.rackCode.toLowerCase().includes(searchQuery) ||
-                    r.brand.toLowerCase().includes(searchQuery) ||
-                    r.id.toLowerCase().includes(searchQuery);
-
-                const matchesStatus = statusFilter === 'ALL' || r.status === statusFilter;
-                const matchesSeason = seasonFilter === 'ALL' || r.season === seasonFilter;
-
-                return matchesSearch && matchesStatus && matchesSeason;
-            });
-
-            tbody.innerHTML = '';
-
-            if (filtered.length === 0) {
-                emptyState.classList.remove('hidden');
-                return;
-            } else {
-                emptyState.classList.add('hidden');
-            }
-
-            filtered.forEach(record => {
-                const isDelivered = record.status === 'DELIVERED';
-                
-                // Ortalama Diş Derinliği Hesapla
-                const avgTread = ((Number(record.treadFL) + Number(record.treadFR) + Number(record.treadRL) + Number(record.treadRR)) / 4).toFixed(1);
-                
-                let treadBadgeColor = 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20';
-                if (avgTread < 4.0) treadBadgeColor = 'bg-red-500/10 text-red-400 border-red-500/20';
-                else if (avgTread < 5.5) treadBadgeColor = 'bg-amber-500/10 text-amber-400 border-amber-500/20';
-
-                // Mevsim Rozeti
-                let seasonBadge = '';
-                if (record.season === 'Kışlık') {
-                    seasonBadge = `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium bg-sky-500/10 text-sky-400 border border-sky-500/20"><i data-lucide="snowflake" class="w-3 h-3"></i> Kışlık</span>`;
-                } else if (record.season === 'Yazlık') {
-                    seasonBadge = `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium bg-orange-500/10 text-orange-400 border border-orange-500/20"><i data-lucide="sun" class="w-3 h-3"></i> Yazlık</span>`;
-                } else {
-                    seasonBadge = `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium bg-teal-500/10 text-teal-400 border border-teal-500/20"><i data-lucide="cloud-sun" class="w-3 h-3"></i> 4 Mevsim</span>`;
-                }
-
-                const tr = document.createElement('tr');
-                tr.className = `hover:bg-slate-800/40 transition-colors ${isDelivered ? 'opacity-60' : ''}`;
-                
-                tr.innerHTML = `
-                    <td class="py-4 px-5 whitespace-nowrap">
-                        <div class="flex flex-col gap-1">
-                            <span class="inline-flex items-center justify-center w-fit px-2.5 py-1 rounded-lg text-xs font-extrabold tracking-wide ${isDelivered ? 'bg-slate-800 text-slate-400' : 'bg-amber-500/15 text-amber-400 border border-amber-500/30'}">
-                                RAF: ${record.rackCode}
-                            </span>
-                            <span class="text-xs text-slate-500 font-mono">${record.id}</span>
-                        </div>
-                    </td>
-                    <td class="py-4 px-5">
-                        <div class="font-bold text-white text-sm tracking-wide">${record.plate}</div>
-                        <div class="text-xs text-slate-400">${record.carModel || '-'}</div>
-                        <div class="text-xs text-slate-300 mt-1 font-medium">${record.customerName}</div>
-                        <div class="text-[11px] text-slate-500">${record.phone}</div>
-                    </td>
-                    <td class="py-4 px-5">
-                        <div class="font-semibold text-slate-200">${record.brand} <span class="text-amber-400 font-mono text-xs ml-1">${record.size}</span></div>
-                        <div class="flex items-center gap-2 mt-1">
-                            ${seasonBadge}
-                            <span class="text-xs text-slate-400 font-medium">${record.quantity} Adet</span>
-                        </div>
-                        <div class="text-[11px] text-slate-500 mt-1">${record.rimStatus} ${record.dot ? '• DOT: ' + record.dot : ''}</div>
-                    </td>
-                    <td class="py-4 px-5 whitespace-nowrap">
-                        <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-semibold ${treadBadgeColor}">
-                            <i data-lucide="gauge" class="w-3.5 h-3.5"></i> Ort. ${avgTread} mm
-                        </div>
-                        <div class="text-[11px] text-slate-400 mt-1 font-mono">
-                            Ön: ${record.treadFL}/${record.treadFR} • Ark: ${record.treadRL}/${record.treadRR}
-                        </div>
-                        ${record.notes ? `<div class="text-[11px] text-amber-400/80 mt-1 max-w-[180px] truncate" title="${record.notes}">Not: ${record.notes}</div>` : ''}
-                    </td>
-                    <td class="py-4 px-5 whitespace-nowrap">
-                        <div class="text-xs text-slate-300">${formatDate(record.entryDate)}</div>
-                        ${isDelivered 
-                            ? `<span class="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded text-[11px] font-medium bg-purple-500/10 text-purple-400 border border-purple-500/20">Teslim Edildi (${formatDate(record.deliveryDate)})</span>`
-                            : `<span class="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded text-[11px] font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">Otelde Aktif</span>`
-                        }
-                    </td>
-                    <td class="py-4 px-5 whitespace-nowrap text-right">
-                        <div class="flex items-center justify-end gap-1.5">
-                            <button onclick="openReceipt('${record.id}')" title="Teslim Fişi & Etiket Yazdır" class="p-2 text-slate-300 hover:text-amber-400 hover:bg-slate-800 rounded-lg transition-colors">
-                                <i data-lucide="printer" class="w-4 h-4"></i>
-                            </button>
-                            <button onclick="editRecord('${record.id}')" title="Düzenle" class="p-2 text-slate-300 hover:text-blue-400 hover:bg-slate-800 rounded-lg transition-colors">
-                                <i data-lucide="edit-3" class="w-4 h-4"></i>
-                            </button>
-                            ${!isDelivered ? `
-                                <button onclick="confirmDeliver('${record.id}')" title="Müşteriye Teslim Et (Çıkış Yap)" class="p-2 text-slate-300 hover:text-emerald-400 hover:bg-slate-800 rounded-lg transition-colors">
-                                    <i data-lucide="check-square" class="w-4 h-4"></i>
-                                </button>
-                            ` : `
-                                <button onclick="restoreToHotel('${record.id}')" title="Tekrar Otele Al" class="p-2 text-slate-300 hover:text-sky-400 hover:bg-slate-800 rounded-lg transition-colors">
-                                    <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
-                                </button>
-                            `}
-                            <button onclick="confirmDelete('${record.id}')" title="Kaydı Sil" class="p-2 text-slate-300 hover:text-red-400 hover:bg-slate-800 rounded-lg transition-colors">
-                                <i data-lucide="trash-2" class="w-4 h-4"></i>
-                            </button>
-                        </div>
-                    </td>
-                `;
-                tbody.appendChild(tr);
-            });
-
-            lucide.createIcons();
-        }
-
-        // Tarih Formatlayıcı
-        function formatDate(dateStr) {
-            if (!dateStr) return '-';
-            const parts = dateStr.split('-');
-            if (parts.length !== 3) return dateStr;
-            return `${parts[2]}.${parts[1]}.${parts[0]}`;
-        }
-
-        // Modal Açma / Kapama
-        function openModal(id) {
-            if (id === 'new-record-modal') {
-                document.getElementById('record-form').reset();
-                document.getElementById('record-id').value = '';
-                document.getElementById('modal-title').innerHTML = `<i data-lucide="plus-circle" class="w-5 h-5 text-amber-500"></i> Yeni Lastik Otel Girişi`;
-                lucide.createIcons();
-            }
-            document.getElementById(id).classList.remove('hidden');
-        }
-
-        function closeModal(id) {
-            document.getElementById(id).classList.add('hidden');
-        }
-
-        // Yeni Kayıt veya Düzenleme Kaydetme
-        function saveRecord(e) {
-            e.preventDefault();
-            
-            const existingId = document.getElementById('record-id').value;
-            const today = new Date().toISOString().split('T')[0];
-
-            const recordData = {
-                id: existingId || 'TR-' + Math.floor(1000 + Math.random() * 9000),
-                plate: document.getElementById('plate').value.toUpperCase().trim(),
-                carModel: document.getElementById('carModel').value.trim(),
-                customerName: document.getElementById('customerName').value.trim(),
-                phone: document.getElementById('phone').value.trim(),
-                brand: document.getElementById('brand').value.trim(),
-                size: document.getElementById('size').value.toUpperCase().trim(),
-                season: document.getElementById('season').value,
-                quantity: Number(document.getElementById('quantity').value),
-                rimStatus: document.getElementById('rimStatus').value,
-                dot: document.getElementById('dot').value.trim(),
-                treadFL: Number(document.getElementById('treadFL').value),
-                treadFR: Number(document.getElementById('treadFR').value),
-                treadRL: Number(document.getElementById('treadRL').value),
-                treadRR: Number(document.getElementById('treadRR').value),
-                rackCode: document.getElementById('rackCode').value.toUpperCase().trim(),
-                notes: document.getElementById('notes').value.trim(),
-                status: 'IN_HOTEL',
-                entryDate: today,
-                deliveryDate: null
-            };
-
-            if (existingId) {
-                const index = records.findIndex(r => r.id === existingId);
-                if (index !== -1) {
-                    recordData.status = records[index].status;
-                    recordData.entryDate = records[index].entryDate;
-                    recordData.deliveryDate = records[index].deliveryDate;
-                    records[index] = recordData;
-                    showToast('Kayıt başarıyla güncellendi.');
-                }
-            } else {
-                records.unshift(recordData);
-                showToast('Yeni lastik otel kaydı oluşturuldu!');
-                openReceipt(recordData.id);
-            }
-
-            saveToStorage();
-            renderTable();
-            closeModal('new-record-modal');
-        }
-
-        // Kayıt Düzenleme Formunu Doldur
-        function editRecord(id) {
-            const record = records.find(r => r.id === id);
-            if (!record) return;
-
-            document.getElementById('record-id').value = record.id;
-            document.getElementById('plate').value = record.plate;
-            document.getElementById('carModel').value = record.carModel;
-            document.getElementById('customerName').value = record.customerName;
-            document.getElementById('phone').value = record.phone;
-            document.getElementById('brand').value = record.brand;
-            document.getElementById('size').value = record.size;
-            document.getElementById('season').value = record.season;
-            document.getElementById('quantity').value = record.quantity;
-            document.getElementById('rimStatus').value = record.rimStatus;
-            document.getElementById('dot').value = record.dot;
-            document.getElementById('treadFL').value = record.treadFL;
-            document.getElementById('treadFR').value = record.treadFR;
-            document.getElementById('treadRL').value = record.treadRL;
-            document.getElementById('treadRR').value = record.treadRR;
-            document.getElementById('rackCode').value = record.rackCode;
-            document.getElementById('notes').value = record.notes;
-
-            document.getElementById('modal-title').innerHTML = `<i data-lucide="edit-3" class="w-5 h-5 text-blue-400"></i> Kaydı Düzenle (${record.plate})`;
-            lucide.createIcons();
-            document.getElementById('new-record-modal').classList.remove('hidden');
-        }
-
-        // Teslim Fişi & Etiket Önizleme
-        function openReceipt(id) {
-            const record = records.find(r => r.id === id);
-            if (!record) return;
-
-            document.getElementById('rec-code').textContent = record.id;
-            document.getElementById('rec-plate').textContent = record.plate;
-            document.getElementById('rec-rack').textContent = record.rackCode;
-            document.getElementById('rec-customer').textContent = record.customerName;
-            document.getElementById('rec-phone').textContent = record.phone;
-            document.getElementById('rec-tire').textContent = `${record.brand} ${record.size}`;
-            document.getElementById('rec-season-qty').textContent = `${record.season} - ${record.quantity} Adet`;
-            document.getElementById('rec-rim-dot').textContent = `${record.rimStatus} ${record.dot ? '/ DOT: ' + record.dot : ''}`;
-            document.getElementById('rec-treads').textContent = `${record.treadFL} / ${record.treadFR} / ${record.treadRL} / ${record.treadRR} mm`;
-            document.getElementById('rec-date').textContent = formatDate(record.entryDate);
-            document.getElementById('rec-notes').textContent = record.notes || 'Belirtilmedi';
-
-            openModal('receipt-modal');
-        }
-
-        // Müşteriye Teslim Etme Onayı
-        function confirmDeliver(id) {
-            const record = records.find(r => r.id === id);
-            if (!record) return;
-
-            document.getElementById('confirm-title').textContent = 'Lastikleri Teslim Et';
-            document.getElementById('confirm-message').innerHTML = `<strong>${record.plate}</strong> plakalı araca ait <strong>${record.rackCode}</strong> rafındaki lastikleri müşteriye teslim edildi olarak işaretlemek istiyor musunuz?`;
-            
-            const btn = document.getElementById('confirm-btn');
-            btn.className = 'px-5 py-2 text-sm font-semibold text-slate-950 bg-emerald-500 hover:bg-emerald-400 rounded-xl';
-            btn.textContent = 'Teslim Et';
-            
-            btn.onclick = () => {
-                record.status = 'DELIVERED';
-                record.deliveryDate = new Date().toISOString().split('T')[0];
-                saveToStorage();
-                renderTable();
-                closeModal('confirm-modal');
-                showToast(`${record.plate} lastikleri teslim edildi.`);
-            };
-
-            openModal('confirm-modal');
-        }
-
-        // Tekrar Otele Alma
-        function restoreToHotel(id) {
-            const record = records.find(r => r.id === id);
-            if (!record) return;
-            record.status = 'IN_HOTEL';
-            record.deliveryDate = null;
-            saveToStorage();
-            renderTable();
-            showToast(`${record.plate} tekrar otele alındı.`);
-        }
-
-        // Kayıt Silme Onayı
-        function confirmDelete(id) {
-            const record = records.find(r => r.id === id);
-            if (!record) return;
-
-            document.getElementById('confirm-title').textContent = 'Kaydı Kalıcı Sil';
-            document.getElementById('confirm-message').innerHTML = `<strong>${record.plate}</strong> (${record.customerName}) kaydını kalıcı olarak silmek istediğinize emin misiniz? Bu işlem geri alınamaz.`;
-            
-            const btn = document.getElementById('confirm-btn');
-            btn.className = 'px-5 py-2 text-sm font-semibold text-white bg-red-600 hover:bg-red-500 rounded-xl';
-            btn.textContent = 'Evet, Sil';
-            
-            btn.onclick = () => {
-                records = records.filter(r => r.id !== id);
-                saveToStorage();
-                renderTable();
-                closeModal('confirm-modal');
-                showToast('Kayıt silindi.', 'info');
-            };
-
-            openModal('confirm-modal');
-        }
-
-        // Depo Raf Haritası Modalı
-        function openRackMapModal() {
-            const grid = document.getElementById('rack-grid');
-            const activeRecords = records.filter(r => r.status === 'IN_HOTEL');
-            
-            // Raflara göre sırala
-            activeRecords.sort((a, b) => a.rackCode.localeCompare(b.rackCode));
-
-            grid.innerHTML = '';
-
-            if (activeRecords.length === 0) {
-                grid.innerHTML = `<div class="col-span-full text-center py-8 text-slate-400 text-sm">Şu anda depoda aktif lastik bulunmuyor.</div>`;
-            } else {
-                activeRecords.forEach(r => {
-                    const card = document.createElement('div');
-                    card.className = 'bg-slate-950 border border-slate-800 hover:border-amber-500/50 rounded-xl p-3.5 transition-all cursor-pointer';
-                    card.onclick = () => {
-                        closeModal('rack-modal');
-                        openReceipt(r.id);
-                    };
-                    card.innerHTML = `
-                        <div class="flex items-center justify-between mb-2">
-                            <span class="px-2 py-0.5 bg-amber-500 text-slate-950 font-extrabold text-xs rounded">${r.rackCode}</span>
-                            <span class="text-[11px] text-slate-400">${r.quantity} Adet</span>
-                        </div>
-                        <div class="font-bold text-white text-sm">${r.plate}</div>
-                        <div class="text-xs text-slate-400 truncate">${r.customerName}</div>
-                        <div class="text-[11px] text-amber-400/90 mt-1 font-mono">${r.brand} ${r.size}</div>
-                    `;
-                    grid.appendChild(card);
-                });
-            }
-
-            openModal('rack-modal');
-        }
-
-        // JSON Olarak Dışa Aktar (Yedekle)
-        function exportData() {
-            const dataStr = JSON.stringify(records, null, 2);
-            const blob = new Blob([dataStr], { type: 'application/json' });
-            const url = URL.createObjectURL(blob);
-            
-            const a = document.createElement('a');
-            const date = new Date().toISOString().split('T')[0];
-            a.href = url;
-            a.download = `TirePro_LastikOtel_Yedek_${date}.json`;
-            a.click();
-            
-            URL.revokeObjectURL(url);
-            showToast('Veriler JSON yedeği olarak indirildi.');
-        }
-
-        // JSON Yedeğinden İçe Aktar
-        function importData(event) {
-            const file = event.target.files[0];
-            if (!file) return;
-
-            const reader = new FileReader();
-            reader.onload = function(e) {
-                try {
-                    const imported = JSON.parse(e.target.result);
-                    if (Array.isArray(imported)) {
-                        records = imported;
-                        saveToStorage();
-                        renderTable();
-                        showToast(`${imported.length} adet kayıt yedekten geri yüklendi!`);
-                    } else {
-                        showToast('Geçersiz yedek dosyası formatı!', 'info');
-                    }
-                } catch (err) {
-                    showToast('Dosya okunamadı!', 'info');
-                }
-                event.target.value = '';
-            };
-            reader.readAsText(file);
-        }
-    </script>
-</body>
-</html>
-```
+<html lang="tr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Öztürk Oto Lastik – Lastik Oteli</title>
+<style>
+:root{--bg:#f1f5f9;--card:#fff;--in:#e8edf4;--tx:#0f172a;--mu:#64748b;--bd:#d5dce6;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+:root[data-theme=dark]{--bg:#060b1a;--card:#101829;--in:#1e293b;--tx:#f1f5f9;--mu:#94a3b8;--bd:#223049;color-scheme:dark}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:14px;max-width:640px;margin:auto}
+.hd{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--bd);border-radius:22px;padding:14px}
+.logo{width:60px;height:60px;border-radius:50%;object-fit:cover;flex:none}
+.hd h1{font-size:19px;margin:0}.hd small{color:#4f8cff}.hd div:nth-child(2){flex:1}
+button{font:inherit;cursor:pointer;border:0;color:#fff;border-radius:14px}
+.ic{background:var(--in);color:var(--tx);width:44px;height:44px;font-size:20px}
+.nav{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin:14px 0}
+.nav button{padding:16px 6px;font-weight:700;font-size:15px}
+.b1{background:#2563eb}.b2{background:#4f46e5}.b3{background:#059669}
+.srch{display:grid;gap:10px;margin-bottom:14px}.sg{display:flex;gap:8px}.sg input{min-width:0}.sg button{padding:0 22px;font-weight:700}
+input,select,textarea{width:100%;font:inherit;background:var(--in);color:var(--tx);border:1px solid var(--bd);border-radius:14px;padding:13px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.st{background:var(--card);border:1px solid var(--bd);border-radius:18px;padding:14px;text-align:left;color:var(--tx)}
+.st span{display:block;color:var(--mu);font-size:13px}.st b{font-size:28px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:18px;padding:14px;margin-bottom:10px}
+.card h3{margin:0 0 4px;font-size:22px}.cr{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}.cn{font-size:25px;font-weight:800;line-height:1.2}.db{background:#2563eb;color:#fff;border-radius:14px;min-width:76px;padding:6px 10px;text-align:center}.db small{display:block;font-size:11px;opacity:.85}.db b{font-size:36px;line-height:1.1}.cp{font-size:21px;font-weight:700;letter-spacing:2px;margin-top:8px}.cf{font-size:18px;margin-top:4px}.cno{font-size:15px;margin-top:8px}.mu{color:var(--mu);font-size:13px}
+.tag{display:inline-block;font-size:14px;padding:6px 12px;border-radius:99px;background:var(--in);margin:8px 6px 0 0}
+.ok{background:#05966933;color:#10b981}.no{background:#dc262633;color:#ef4444}
+.act{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.act button{padding:12px 14px;font-size:15px}
+.wa{background:#16a34a}.tel{background:#2563eb}.ex{background:#dc2626}.gr{background:#64748b}
+.h2{display:flex;justify-content:space-between;align-items:center;margin:4px 0 10px}.h2 h2{margin:0;font-size:18px}
+.dg{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.dp{background:var(--card);border:1px solid var(--bd);border-radius:18px;padding:18px;color:var(--tx);text-align:center}
+.dp b{font-size:26px;display:block}
+.mo{position:fixed;inset:0;background:#000a;display:flex;align-items:flex-end;justify-content:center;z-index:9}
+.mb{background:var(--card);width:100%;max-width:640px;max-height:92%;overflow:auto;border-radius:24px 24px 0 0;padding:18px}
+label{display:block;font-size:12px;font-weight:700;color:var(--mu);margin:12px 0 5px}
+.ck{display:flex;gap:10px;align-items:center;background:var(--in);border-radius:14px;padding:12px;margin-top:10px;font-size:14px}
+.ck input{width:22px;height:22px}
+.fb{display:flex;gap:10px;justify-content:flex-end;margin-top:16px}.fb button{padding:12px 22px;font-weight:700}
+.th{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.th img{width:84px;height:84px;object-fit:cover;border-radius:10px}
+.em{text-align:center;color:var(--mu);padding:30px}
+.ft{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}.ft button{flex:1 1 40%;padding:11px;background:var(--in);color:var(--tx);font-size:13px}
+</style><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#060b1a"></head><body>
+<div class="hd"><img class="logo" id="lg" alt="Öztürk Oto Lastik"><div><h1>ÖZTÜRK OTO LASTİK</h1><small>Lastik Oteli</small></div><button class="ic" id="th">☀️</button></div>
+<div class="nav"><button class="b1" onclick="go('depo')">📦 Depolar</button><button class="b2" onclick="go('all')">👥 Müşteriler</button><button class="b3" onclick="openForm()">＋ Yeni Kayıt</button></div>
+<div class="srch"><div class="sg"><input id="qp" placeholder="🚗 Plakadan ara" onkeydown="if(event.key=='Enter')sr('p')"><button class="b2" onclick="sr('p')">Ara</button></div><div class="sg"><input id="qn" placeholder="👤 İsimden ara" onkeydown="if(event.key=='Enter')sr('n')"><button class="b2" onclick="sr('n')">Ara</button></div></div>
+<div class="stats" id="stats"></div>
+<div id="main"></div>
+<div class="ft"><button onclick="go('exits')">🧾 Çıkış Kayıtları</button><button onclick="syF()">☁️ Senkron</button><button onclick="ns()">🔁 Yeni Sezon</button><button onclick="bk()">💾 Yedekle</button><button onclick="document.getElementById('rf').click()">📥 Geri Yükle</button><input type="file" id="rf" accept=".json" hidden onchange="rs(this)"></div>
+<div id="modal"></div>
+<script>
+const LOGO='data:image/jpeg;base64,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';document.getElementById('lg').src=LOGO;document.head.insertAdjacentHTML('beforeend','<link rel="icon" href="'+LOGO+'"><link rel="apple-touch-icon" href="'+LOGO+'">');
+const K='lastikOteli_v1';let H=['A','B','C','D','E','F'];
+let D={cust:[],exits:[]},V={t:'home'};
+try{const s=localStorage.getItem(K);if(s)D=JSON.parse(s)}catch(e){}
+if(Array.isArray(D.depos)&&D.depos.length)H=D.depos;D.depos=H;
+function save(){D.updated=Date.now();pushSoon();try{localStorage.setItem(K,JSON.stringify(D))}catch(e){alert('Kayıt alanı doldu! Önce "Yedekle" yapın, eski fotoğrafları azaltın.')}}
+const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const tr=s=>String(s||'').toLocaleLowerCase('tr').replace(/\s+/g,'');
+// tema
+let theme=null;try{theme=localStorage.getItem('lo_theme')}catch(e){}
+theme=theme||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');
+function ap(){document.documentElement.dataset.theme=theme;$('th').textContent=theme=='dark'?'☀️':'🌙'}
+$('th').onclick=()=>{theme=theme=='dark'?'light':'dark';try{localStorage.setItem('lo_theme',theme)}catch(e){}ap()};ap();
+function go(t,x){V={t,x};$('qp').value=$('qn').value='';render()}
+function sr(k){const o=k=='p'?'qn':'qp';$(o).value='';V={t:'search',k,q:$(k=='p'?'qp':'qn').value};render()}
+const miss=t=>D.cust.filter(c=>c.type==t&&!c.changed);
+function render(){
+$('stats').innerHTML=`<button class="st" onclick="go('all')"><span>Toplam Müşteri</span><b>${D.cust.length}</b></button>
+<button class="st" onclick="go('yaz')"><span>☀️ Yazlık Değişmeyen</span><b>${miss('Yazlık').length}</b></button>
+<button class="st" onclick="go('kis')"><span>❄️ Kışlık Değişmeyen</span><b>${miss('Kışlık').length}</b></button>
+<button class="st" onclick="go('depo')"><span>Aktif Depo Harfleri</span><b>${new Set(D.cust.map(c=>c.depo)).size} / ${H.length}</b></button><button class="st" style="grid-column:1/-1" onclick="go('idle')"><span>⏳ 1 Yıl Hareketsiz Müşteri</span><b>${idle().length}</b></button>`;
+const m={},t=V.t;
+if(t=='home')m.innerHTML='<div class="em">Müşteri listesi için üstteki butonları kullanın,<br>plaka veya isimle arama yapabilirsiniz.</div>';
+else if(t=='depo')m.innerHTML='<div class="h2"><h2>Depolar</h2><button class="b3" style="padding:10px 14px" onclick="depoF()">＋ Depo Ekle</button></div><div class="dg">'+H.map(h=>`<button class="dp" onclick="go('dl','${h}')">DEPO ${h}<b>${D.cust.filter(c=>c.depo==h).length}</b><span class="mu">lastik takımı</span></button>`).join('')+'</div>';
+else if(t=='exits')m.innerHTML='<div class="h2"><h2>Çıkış Kayıtları</h2></div>'+(D.exits.length?D.exits.slice().reverse().map((e,i)=>`<div class="card"><h3>${esc(e.name)}</h3><div class="mu">${esc(e.plate)} · ${esc(e.phone)}</div><span class="tag">Depo ${e.depo}</span><span class="tag">${e.type}</span><span class="tag">Çıkış: ${esc(e.exitDate)}</span>${e.reason?`<span class="tag no">${esc(e.reason)}</span>`:''}${e.notes?`<div class="mu" style="margin-top:6px">${esc(e.notes)}</div>`:''}${e.note?`<div class="cno">📝 Neden: ${esc(e.note)}</div>`:''}<div class="th">${(e.photos||[]).map(p=>`<img src="${p}">`).join('')}</div><div class="act"><button class="ex" onclick="delX(${D.exits.length-1-i})">🗑️ Kaydı Sil</button></div></div>`).join(''):'<div class="em">Henüz çıkış kaydı yok.</div>');
+else{let l=D.cust,h='Müşteriler';
+if(t=='yaz'){l=miss('Yazlık');h='☀️ Yazlık Değişmeyen'}
+if(t=='kis'){l=miss('Kışlık');h='❄️ Kışlık Değişmeyen'}
+if(t=='idle'){l=idle();h='⏳ 1 Yıl Hareketsiz'}
+if(t=='dl'){l=D.cust.filter(c=>c.depo==V.x);h='Depo '+V.x}
+if(t=='search'){const q=tr(V.q);h='Arama sonucu';l=q?D.cust.filter(c=>tr(V.k=='p'?c.plate:c.name).includes(q)):[]}
+m.innerHTML=`<div class="h2"><h2>${h} (${l.length})</h2></div>`+(l.length?l.map(card).join(''):'<div class="em">Kayıt bulunamadı.</div>')}
+show(m.innerHTML,t)}
+function show(h,t){if(t=='home'){$('main').innerHTML=h;$('modal').innerHTML='';return}
+const mo=$('modal'),old=mo.querySelector('.mb'),sc=old?old.scrollTop:0;
+mo.innerHTML=`<div class="mo"><div class="mb"><div class="h2" style="justify-content:flex-end"><button class="ic" onclick="go('home')">✕</button></div>${h}</div></div>`;const nb=mo.querySelector('.mb');if(nb)nb.scrollTop=sc}
+function card(c){const ph=c.phone.replace(/\D/g,'').replace(/^0/,'90').replace(/^(?!90)/,'90');
+const msg=encodeURIComponent(`Merhaba ${c.name}, Öztürk Oto Lastik. Otelimizde bekleyen ${c.type.toLowerCase()} lastiklerinizin değişim zamanı geldi. Randevu için bize ulaşabilirsiniz.`);
+return `<div class="card"><div class="cr"><div class="cn">${esc(c.name)}</div><div class="db"><small>DEPO</small><b>${esc(c.depo)}</b></div></div><div class="cp">🚗 ${esc(c.plate)}</div><div class="cf">📞 ${esc(c.phone)}</div>
+<span class="tag">📦 Depoda: ${c.type=='Yazlık'?'☀️':'❄️'} ${c.type}</span><span class="tag ${c.changed?'ok':'no'}">${c.changed?(c.type=='Yazlık'?'Kışlık lastikleri takıldı':'Yazlık lastikleri takıldı'):'Değişmedi'}</span>${c.left<4?`<span class="tag no">Kalan: ${c.left} lastik</span>`:''}<div class="cno mu">🕒 Kayıt: ${esc(c.date||'')} · Son değişiklik: ${esc(c.mod||c.date||'')}</div>
+${c.notes?`<div class="cno">📝 ${esc(c.notes)}</div>`:''}
+<div class="act"><button class="wa" onclick="wa('${c.id}')">💬 WhatsApp Hatırlat</button>
+<button class="tel" onclick="location.href='tel:${esc(c.phone)}'">Ara</button>
+<button class="gr" onclick="tg('${c.id}')">${c.changed?'↩️ Geri al':'Değişti ✓'}</button>
+<button class="tel" onclick="editF('${c.id}')">✏️ Düzenle</button><button class="b2" onclick="lbl('${c.id}')">🖨️ Etiket</button><button class="ex" onclick="exitF('${c.id}')">Çıkış Yap</button></div></div>`}
+function tg(id){const c=D.cust.find(x=>x.id==id);c.changed=!c.changed;c.type=c.type=='Yazlık'?'Kışlık':'Yazlık';c.mod=now();save();render()}
+function close_(){$('modal').innerHTML='';if(V.t!='home')render()}
+function openForm(){$('modal').innerHTML=`<div class="mo"><div class="mb"><div class="h2"><h2>Yeni Müşteri & Lastik Kaydı</h2><button class="ic" onclick="close_()">✕</button></div>
+<label>MÜŞTERİ ADI SOYADI *</label><input id="fn" placeholder="Örn: Ahmet Yılmaz">
+<label>ARAÇ PLAKASI *</label><input id="fp" placeholder="ÖRN: 34 ABC 123">
+<label>TELEFON NUMARASI *</label><input id="ft" type="tel" placeholder="Örn: 0532 123 45 67">
+<label>DEPO KONUMU / HARFİ *</label><select id="fd">${H.map(h=>`<option value="${h}">DEPO ${h}</option>`).join('')}</select>
+<label>LASTİK TÜRÜ *</label><select id="fy"><option>Yazlık</option><option>Kışlık</option></select>
+<div class="ck"><input type="checkbox" id="fc"> Değişti (Lastik Değişimi Yapıldı)</div>
+<div class="ck"><input type="checkbox" id="fv"> Teslim Edildi (Müşteri Götürdü)</div>
+<label>NOTLAR / EBAT BİLGİSİ (İSTEĞE BAĞLI)</label><textarea id="fo" rows="3" placeholder="Örn: 205/55 R16 Michelin, Jantlı..."></textarea>
+<div class="fb"><button style="background:none;color:var(--tx)" onclick="close_()">İptal</button><button class="b1" onclick="addC()">Kaydet</button></div></div></div>`}
+function addC(){const n=$('fn').value.trim(),p=$('fp').value.trim(),t=$('ft').value.trim();
+if(!n||!p||!t){alert('İsim, plaka ve telefon zorunlu.');return}
+const c={id:Date.now()+'',name:n,plate:p.toLocaleUpperCase('tr'),phone:t,depo:$('fd').value,type:$('fy').value,changed:$('fc').checked,notes:$('fo').value.trim(),date:new Date().toLocaleDateString('tr-TR'),mod:now()};
+if($('fv').checked){D.exits.push({...c,exitDate:c.date,photos:[]})}else D.cust.push(c);
+save();close_();go('all')}
+let ph=[];
+function exitF(id){ph=[];const c=D.cust.find(x=>x.id==id);
+$('modal').innerHTML=`<div class="mo"><div class="mb"><div class="h2"><h2>Çıkış: ${esc(c.name)}</h2><button class="ic" onclick="close_()">✕</button></div>
+<div class="mu">4 lastik / takım çıkışında müşteri listeden silinir. Tek, 2 veya 3 lastikte müşteri kalır, kalan lastik sayısı yazılır. Çıkış kaydı her durumda tutulur.</div>
+<label>ÇIKIŞ NEDENİ / ÇIKAN LASTİK</label><select id="xr"><option value="1">Tek lastik</option><option value="2">2 lastik</option><option value="3">3 lastik</option><option value="4">4 lastik (takım)</option><option value="4">Jantlı 4 lastik (takım)</option></select>
+<label>ÇIKIŞ NEDENİ (YAZARAK, İSTİĞİE BAĞLI)</label><textarea id="xn" rows="2" placeholder="Örn: Müşteri aracı sattı"></textarea>
+<label>LASTİK FOTOĞRAFLARI (GALERİDEN)</label><input type="file" accept="image/*" multiple onchange="lp(this)"><div class="th" id="pv"></div>
+<div class="fb"><button style="background:none;color:var(--tx)" onclick="close_()">İptal</button><button class="ex" onclick="doExit('${id}')">Çıkışı Onayla</button></div></div></div>`}
+function lp(inp){[...inp.files].forEach(f=>{const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const s=Math.min(1,640/Math.max(im.width,im.height)),cv=document.createElement('canvas');cv.width=im.width*s;cv.height=im.height*s;cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);const u=cv.toDataURL('image/jpeg',.6);ph.push(u);$('pv').insertAdjacentHTML('beforeend',`<img src="${u}">`)};im.src=r.result};r.readAsDataURL(f)})}
+function doExit(id){const i=D.cust.findIndex(x=>x.id==id),c=D.cust[i],s=$('xr'),r=s.options[s.selectedIndex].text,n=+s.value,l=(c.left??4)-n;
+D.exits.push({...c,exitDate:now(),photos:ph,reason:r,left:undefined,note:$('xn').value.trim()});
+if(l>0){c.left=l;c.mod=now()}else D.cust.splice(i,1);save();close_();go('exits')}
+function depoF(){$('modal').innerHTML=`<div class="mo"><div class="mb"><div class="h2"><h2>Yeni Depo</h2><button class="ic" onclick="close_()">✕</button></div><label>DEPO ADI / HARFİ</label><input id="dn" placeholder="Örn: G veya Raf 7"><div class="fb"><button style="background:none;color:var(--tx)" onclick="close_()">İptal</button><button class="b3" onclick="addD()">Ekle</button></div></div></div>`}
+function addD(){const n=$('dn').value.replace(/['"<>&]/g,'').trim().toLocaleUpperCase('tr');if(!n)return;if(H.includes(n)){alert('Bu depo zaten var.');return}H.push(n);save();close_();render()}
+const LC='.lg{display:grid;grid-template-columns:1fr 1fr;gap:10px}.lb{border:2px solid #0f172a;border-radius:12px;padding:10px;background:#fff;color:#0f172a;font-family:system-ui,sans-serif;break-inside:avoid}.lt{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #2563eb;padding-bottom:6px;margin-bottom:10px}.lt b{color:#2563eb;font-size:11px}.lt span{background:#0f172a;color:#fff;border-radius:6px;padding:5px 8px;font-weight:800;font-size:13px}.lp{border:3px solid #0f172a;border-radius:6px;text-align:center;font-size:min(30px,5vw);font-weight:900;letter-spacing:1px;padding:10px 4px;margin-bottom:8px;white-space:nowrap;overflow:hidden}.ln{border:3px solid #2563eb;background:#eff6ff;border-radius:8px;text-align:center;padding:10px 6px;margin-bottom:8px;font-weight:900;font-size:24px;line-height:1.15;overflow-wrap:anywhere}.ln small{display:block;font-weight:600;font-size:14px;margin-top:4px}.lq{background:#2563eb;color:#fff;border-radius:6px;text-align:center;font-weight:800;padding:8px;letter-spacing:1px}.lf{display:flex;justify-content:space-between;font-size:8px;margin-top:8px;border-top:1px dotted #999;padding-top:4px}';
+function lblHtml(c){return ['SAĞ ÖN','SAĞ ARKA','SOL ÖN','SOL ARKA'].map(p=>`<div class="lb"><div class="lt"><div style="display:flex;align-items:center;gap:6px"><img src="${LOGO}" style="width:48px;height:48px;border-radius:50%"><b>ÖZTÜRK OTO<br>LASTİK</b></div><span>DEPO: ${esc(c.depo)}</span></div><div class="lp">${esc(c.plate)}</div><div class="ln">${esc(c.name)}<small>Tel: ${esc(c.phone)}</small></div><div class="lq">${p}</div><div class="lf"><span>Kayıt Tarihi: ${esc(c.date)}</span><span>Öztürk Oto Lastik</span></div></div>`).join('')}
+function lbl(id){const c=D.cust.find(x=>x.id==id),h=lblHtml(c);
+const pg=`<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:8px;font-family:system-ui}${LC}.pb{display:block;margin:0 auto 10px;padding:10px 18px;background:#2563eb;color:#fff;border:0;border-radius:8px}@media print{.pb{display:none}}</style></head><body><button class="pb" onclick="print()">Yazdır (A4 Etiket Sayfası)</button><div class="lg">${h}</div></body></html>`;
+let w=null;try{w=window.open('','_blank')}catch(e){}
+if(w&&w.document){w.document.write(pg);w.document.close();return}
+$('modal').innerHTML=`<style>${LC}@media print{body>*:not(#modal){display:none!important}.mo{position:static!important;background:none!important}.mb{max-height:none!important}.nop{display:none!important}}</style><div class="mo"><div class="mb" style="background:#fff"><div class="fb nop" style="margin:0 0 10px"><button class="gr" onclick="close_()">Kapat</button><button class="b1" onclick="print()">Yazdır</button></div><div class="lg">${h}</div></div></div>`}
+function now(){return new Date().toLocaleString('tr-TR',{dateStyle:'short',timeStyle:'short'})}
+const SK='lo_sync';let SY={},sha=null,tm=null,SS='';try{SY=JSON.parse(localStorage.getItem(SK)||'{}')}catch(e){}
+function sst(t){SS=t;const e=$('sst');if(e)e.textContent=t}
+const api=(m,b,raw)=>fetch('https://api.github.com/repos/'+SY.repo+'/contents/data.json',{method:m,headers:{Authorization:'Bearer '+SY.token,Accept:raw?'application/vnd.github.raw+json':'application/vnd.github+json'},body:b});
+function pushSoon(){clearTimeout(tm);if(SY.repo&&SY.token)tm=setTimeout(push,1500)}
+async function pull(){if(!SY.repo||!SY.token)return;sst('Eşitleniyor...');
+try{const r=await api('GET');if(r.status==404){sha=null;await push();return}
+if(!r.ok)throw r.status;const j=await r.json();sha=j.sha;
+const t=j.content?decodeURIComponent(escape(atob(j.content.replace(/\n/g,'')))):await(await api('GET',null,true)).text();
+const d=JSON.parse(t);
+if((d.updated||0)>(D.updated||0)){D={cust:d.cust||[],exits:d.exits||[],depos:d.depos||H,updated:d.updated};H=D.depos;try{localStorage.setItem(K,JSON.stringify(D))}catch(e){}if(!$('modal').querySelector('input,textarea,select'))render();sst('Güncel veri alındı ✓ '+now())}
+else if((d.updated||0)<(D.updated||0))await push();else sst('Güncel ✓ '+now())}catch(e){sst('Hata: '+e+' (token / depo adını kontrol et)')}}
+async function push(){if(!SY.repo||!SY.token)return;try{
+const b={message:'güncelleme '+now(),content:btoa(unescape(encodeURIComponent(JSON.stringify(D))))};if(sha)b.sha=sha;
+const r=await api('PUT',JSON.stringify(b));
+if(r.status==409||r.status==422){sst('Başka cihazdaki değişiklik alınıyor...');await pull();return}
+if(!r.ok)throw r.status;sha=(await r.json()).content.sha;sst('Buluta kaydedildi ✓ '+now())}catch(e){sst('Hata: '+e)}}
+function syF(){$('modal').innerHTML=`<div class="mo"><div class="mb"><div class="h2"><h2>Bulut Senkron (GitHub)</h2><button class="ic" onclick="close_()">✕</button></div><div class="mu">Müşteri verisi için GİZLİ (private) bir depo kullan.</div><label>VERİ DEPOSU (kullanıcı/depo)</label><input id="sr_" value="${esc(SY.repo||'')}" placeholder="ornek/lastik-veri"><label>ERİŞİM ANAHTARI (TOKEN)</label><input id="st_" type="password" value="${esc(SY.token||'')}" placeholder="github_pat_..."><div class="mu" id="sst" style="margin-top:10px">${esc(SS)}</div><div class="fb"><button class="b1" onclick="syS()">Kaydet ve Eşitle</button></div></div></div>`}
+function syS(){SY={repo:$('sr_').value.trim(),token:$('st_').value.trim()};try{localStorage.setItem(SK,JSON.stringify(SY))}catch(e){}sha=null;pull()}
+function wa(id){const c=D.cust.find(x=>x.id==id);let n=c.phone.replace(/\D/g,'');if(n.startsWith('00'))n=n.slice(2);else if(n.startsWith('0'))n='90'+n.slice(1);else if(n.length==10)n='90'+n;
+const s=c.type=='Yazlık'?'yaz':'kış',t=c.type.toLowerCase();
+const m=`Merhaba ${c.name},\n\nÖztürk Oto Lastik Oteli'nden yazıyoruz. 🛞\n\n${s} sezonu için ${t} lastiklerinizin değişim zamanı geldi.\n\n📋 *Kayıt Bilgileriniz*\n🚗 Plaka: ${c.plate}\n📦 Depo: ${c.depo}\n🛞 Depodaki Lastik: ${c.type}${c.notes?'\n📝 Ebat/Not: '+c.notes:''}\n\nRandevu oluşturmak için bu mesaja yanıt verebilir veya bizi arayabilirsiniz.\n\nSağlıklı ve güvenli sürüşler dileriz.\n*Öztürk Oto Lastik*`;
+window.open('https://wa.me/'+n+'?text='+encodeURIComponent(m),'_blank')}
+function ns(){$('modal').innerHTML=`<div class="mo"><div class="mb"><div class="h2"><h2>Yeni Sezonu Başlat</h2><button class="ic" onclick="close_()">✕</button></div><div class="mu" style="font-size:15px">Tüm müşteriler "Değişmedi" durumuna alınır, böylece yeni sezonda kimin lastik değiştirmediğini takip edebilirsin. Depodaki lastik türleri aynı kalır.</div><div class="fb"><button style="background:none;color:var(--tx)" onclick="close_()">İptal</button><button class="b1" onclick="nsGo()">Başlat</button></div></div></div>`}
+function nsGo(){D.cust.forEach(c=>{c.changed=false;c.mod=now()});save();go('home')}
+function editF(id){const c=D.cust.find(x=>x.id==id),ds=H.includes(c.depo)?H:[...H,c.depo];
+$('modal').innerHTML=`<div class="mo"><div class="mb"><div class="h2"><h2>Kaydı Düzenle</h2><button class="ic" onclick="close_()">✕</button></div>
+<label>MÜŞTERİ ADI SOYADI *</label><input id="en" value="${esc(c.name)}">
+<label>ARAÇ PLAKASI *</label><input id="ep" value="${esc(c.plate)}">
+<label>TELEFON NUMARASI *</label><input id="et" type="tel" value="${esc(c.phone)}">
+<label>DEPO KONUMU / HARFİ *</label><select id="ed">${ds.map(h=>`<option value="${h}"${h==c.depo?' selected':''}>DEPO ${h}</option>`).join('')}</select>
+<label>DEPODAKİ LASTİK TÜRÜ *</label><select id="ey"><option${c.type=='Yazlık'?' selected':''}>Yazlık</option><option${c.type=='Kışlık'?' selected':''}>Kışlık</option></select>
+<label>DEPODAKİ LASTİK SAYISI</label><select id="el">${[1,2,3,4].map(n=>`<option${n==(c.left??4)?' selected':''}>${n}</option>`).join('')}</select>
+<div class="ck"><input type="checkbox" id="ec"${c.changed?' checked':''}> ${c.type=='Yazlık'?'Kışlık':'Yazlık'} lastikleri takıldı</div>
+<label>NOTLAR / EBAT BİLGİSİ</label><textarea id="eo" rows="3">${esc(c.notes)}</textarea>
+<div class="fb"><button style="background:none;color:var(--tx)" onclick="close_()">İptal</button><button class="b1" onclick="saveE('${id}')">Kaydet</button></div></div></div>`}
+function saveE(id){const c=D.cust.find(x=>x.id==id),n=$('en').value.trim(),p=$('ep').value.trim(),t=$('et').value.trim();
+if(!n||!p||!t){alert('İsim, plaka ve telefon zorunlu.');return}
+Object.assign(c,{name:n,plate:p.toLocaleUpperCase('tr'),phone:t,depo:$('ed').value,type:$('ey').value,left:+$('el').value,changed:$('ec').checked,notes:$('eo').value.trim(),mod:now()});save();close_()}
+function idle(){const lim=Date.now()-365*864e5;return D.cust.filter(c=>{const m=String(c.mod||c.date||'').match(/(\d{1,2})\.(\d{1,2})\.(\d{2,4})/);if(!m)return false;const y=+m[3]<100?2000+ +m[3]:+m[3];return new Date(y,m[2]-1,m[1]).getTime()<lim})}
+function delX(i){const e=D.exits[i];$('modal').innerHTML=`<div class="mo"><div class="mb"><div class="h2"><h2>Çıkış Kaydını Sil</h2><button class="ic" onclick="close_()">✕</button></div><div class="cn">${esc(e.name)}</div><div class="cp">🚗 ${esc(e.plate)}</div><div class="mu" style="font-size:15px;margin-top:10px">${esc(e.exitDate||'')} · ${esc(e.reason||'')}<br>Bu çıkış kaydı ve fotoğrafları kalıcı olarak silinir. Müşteri listesine geri eklenmez.</div><div class="fb"><button style="background:none;color:var(--tx)" onclick="close_()">Vazgeç</button><button class="ex" onclick="delXgo(${i})">Evet, Sil</button></div></div></div>`}
+function delXgo(i){D.exits.splice(i,1);save();close_()}
+function bk(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(D)],{type:'application/json'}));a.download='lastik-oteli-yedek.json';a.click()}
+function rs(i){const f=i.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!Array.isArray(d.cust))throw 0;D={cust:d.cust,exits:d.exits||[],depos:d.depos||H};H=D.depos;save();go('home')}catch(e){alert('Geçersiz yedek dosyası.')}};r.readAsText(f)}
+render();pull();document.addEventListener('visibilitychange',()=>{if(!document.hidden)pull()});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script></body></html>
